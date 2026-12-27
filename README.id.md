@@ -114,11 +114,13 @@ KlikBand juga bisa dipasang dari HP **Android** lewat [Gadgetbridge](https://gad
 
 Untuk tempat yang tidak ada di daftar kota, di mana pun di dunia, pasang plugin **KlikBand** di [AstroBox](https://astrobox.online) (file `KlikBand.abp` di halaman [Releases](https://github.com/ashafizullah/klikband/releases/latest)):
 
-1. Sambungkan band ke AstroBox dan buka KlikBand di band.
-2. Di plugin, cari nama kota, pilih hasilnya, cek metode perhitungan (sudah dipilihkan sesuai negaranya), lalu ketuk **Send to band**.
+1. Sambungkan band ke AstroBox dan buka plugin-nya. KlikBand di band ikut terbuka, dan tempat yang dipakai sekarang ditampilkan.
+2. Di plugin, cari nama kota, pilih hasilnya, cocokkan metode perhitungan (sudah dipilihkan sesuai negaranya) dan waktu Asar dengan jadwal hari ini yang tampil di sana, lalu ketuk **Kirim ke band**.
 3. Band bergetar dan menampilkan "Lokasi dari HP". Tempat itu tersimpan di band dan muncul paling atas di Pengaturan › Kota.
 
 Cukup sekali; setelah itu semua tetap offline, dan band boleh kembali ke Mi Fitness atau Gadgetbridge. Jadwal ditampilkan dalam jam setempat di tempat itu, sedangkan hitung mundur dan getaran mengikuti waktu sebenarnya, jadi tetap tepat walau jam band masih di zona lain.
+
+Plugin juga bisa mengatur bahasa, format jam, tema Jam, teks dzikir dan doa, serta koreksi tanggal Hijriah (perlu KlikBand 1.28.0 atau lebih baru di band).
 
 ## Build
 

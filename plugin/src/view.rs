@@ -1,121 +1,95 @@
-// The plugin page: what is on the band, a place search, and sending the
-// picked place with its calculation method.
-use astrobox_ng_wit::astrobox::psys_host::ui_v3::{self as ui, ElementType, Event, FlexDirection};
-use serde_json::Value;
+// The plugin page: what is on the band, a place search with today's times for
+// the picked place, and KlikBand's settings.
+use astrobox_ng_wit::astrobox::psys_host::{self, timer, ui_v3::{self as ui, ElementType, Event, FlexDirection}};
+use serde_json::{Map, Value};
 use std::sync::{Mutex, MutexGuard, OnceLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::band;
 use crate::places::{self, MAX_LATITUDE, Place};
+use crate::prayer;
+use crate::text::tr;
 
-pub const METHODS: [&str; 5] = ["kemenag", "jakim", "mwl", "ummalqura", "isna"];
+const METHODS: [&str; 5] = ["kemenag", "jakim", "mwl", "ummalqura", "isna"];
+const ASR: [&str; 2] = ["shafii", "hanafi"];
+
+// The band's settings changed here (SETTINGS in src/common/phone.js) and their
+// choices; hijriOffset, a number, comes after them
+const CHOICES: [(&str, &[&str], &str); 4] = [
+    ("language", &["id", "en", "zh"], "1fr 1fr 1fr"),
+    ("clockFormat", &["24h", "12h"], "1fr 1fr"),
+    ("clockTheme", &["green", "blue", "gold", "purple", "rose", "mono"], "1fr 1fr 1fr"),
+    ("script", &["latin", "arabic"], "1fr 1fr"),
+];
+
+// KlikBand answers within a second or two of opening
+const REPLY_TIMEOUT_MS: u64 = 8000;
+// Opening the page asks the band again when the last answer is older than this
+const FRESH_SECONDS: u64 = 60;
+
+// Where a note belongs, so it shows beside the button that caused it
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Spot {
+    #[default]
+    Band,
+    Search,
+    Place,
+    Settings,
+}
 
 #[derive(Default)]
 struct State {
     root: Option<String>,
     lang: String,
+    iphone: bool,
     query: String,
     results: Vec<Place>,
     picked: Option<(Place, f64)>,
     method: String,
+    asr: String,
     band: String,
     // KlikBand's version and band clock from its last state reply
     band_version: String,
     band_clock: String,
+    // The band's settings, and the same with the changes not sent yet; None
+    // when KlikBand is too old to tell
+    settings: Option<Map<String, Value>>,
+    draft: Map<String, Value>,
     note: String,
+    spot: Spot,
+    // Counts the messages; `waiting` is the one without an answer yet
+    message: u64,
+    waiting: Option<u64>,
+    answered_at: u64,
 }
 
 static STATE: OnceLock<Mutex<State>> = OnceLock::new();
 
 fn state() -> MutexGuard<'static, State> {
     STATE
-        .get_or_init(|| Mutex::new(State { lang: "en".into(), method: "mwl".into(), ..Default::default() }))
+        .get_or_init(|| {
+            Mutex::new(State { lang: "en".into(), method: "mwl".into(), asr: "shafii".into(), ..Default::default() })
+        })
         .lock()
         .unwrap_or_else(|p| p.into_inner())
 }
 
-pub fn set_language(code: &str) {
-    let lang = if code.starts_with("zh") {
+fn set_host(language: &str, platform: &str) {
+    let lang = if language.starts_with("zh") {
         "zh"
-    } else if code.starts_with("id") {
+    } else if language.starts_with("id") {
         "id"
     } else {
         "en"
     };
-    state().lang = lang.into();
+    let mut s = state();
+    s.lang = lang.into();
+    let platform = platform.to_lowercase();
+    s.iphone = platform.contains("ios") || platform.contains("iphone");
 }
 
-fn tr(lang: &str, key: &str) -> &'static str {
-    match (lang, key) {
-        ("id", "subtitle") => "Kirim lokasi mana pun di dunia ke KlikBand di band, untuk waktu sholat dan arah kiblat.",
-        ("zh", "subtitle") => "把全球任意地点发送到手环上的 KlikBand，用于礼拜时间和朝向。",
-        (_, "subtitle") => "Send any place in the world to KlikBand on your band, for its prayer times and Qibla.",
-        ("id", "onBand") => "Di band",
-        ("zh", "onBand") => "手环上",
-        (_, "onBand") => "On the band",
-        ("id", "unknown") => "Belum diketahui. Buka KlikBand di band, lalu tekan Periksa.",
-        ("zh", "unknown") => "未知。请在手环上打开 KlikBand，然后点击“检查”。",
-        (_, "unknown") => "Not known yet. Open KlikBand on the band, then press Check.",
-        ("id", "clock") => "jam band",
-        ("zh", "clock") => "手环时钟",
-        (_, "clock") => "band clock",
-        ("id", "check") => "Periksa",
-        ("zh", "check") => "检查",
-        (_, "check") => "Check",
-        ("id", "placeholder") => "Nama kota, mis. London",
-        ("zh", "placeholder") => "城市名称，例如 London",
-        (_, "placeholder") => "City name, e.g. London",
-        ("id", "search") => "Cari",
-        ("zh", "search") => "搜索",
-        (_, "search") => "Search",
-        ("id", "none") => "Tidak ditemukan.",
-        ("zh", "none") => "未找到。",
-        (_, "none") => "Nothing found.",
-        ("id", "method") => "Metode perhitungan",
-        ("zh", "method") => "计算方法",
-        (_, "method") => "Calculation method",
-        ("id", "send") => "Kirim ke band",
-        ("zh", "send") => "发送到手环",
-        (_, "send") => "Send to band",
-        ("id", "notInstalled") => "KlikBand belum terpasang di band.",
-        ("zh", "notInstalled") => "手环上尚未安装 KlikBand。",
-        (_, "notInstalled") => "KlikBand is not installed on the band.",
-        ("id", "tooOld") => "Perbarui KlikBand di band ke versi terbaru.",
-        ("zh", "tooOld") => "请将手环上的 KlikBand 更新到最新版本。",
-        (_, "tooOld") => "Update KlikBand on the band to the latest version.",
-        ("id", "sendFailed") => "Gagal mengirim ke band.",
-        ("zh", "sendFailed") => "发送到手环失败。",
-        (_, "sendFailed") => "Could not send to the band.",
-        ("id", "noBand") => "Tidak ada band yang tersambung ke AstroBox.",
-        ("zh", "noBand") => "没有手环连接到 AstroBox。",
-        (_, "noBand") => "No band is connected to AstroBox.",
-        ("id", "waiting") => "Terkirim. Menunggu balasan KlikBand… (KlikBand harus terbuka di band)",
-        ("zh", "waiting") => "已发送，等待 KlikBand 回复…（KlikBand 需在手环上打开）",
-        (_, "waiting") => "Sent. Waiting for KlikBand to reply… (KlikBand must be open on the band)",
-        ("id", "saved") => "Tersimpan di band",
-        ("zh", "saved") => "已保存到手环",
-        (_, "saved") => "Saved on the band",
-        ("id", "refused") => "Band menolak lokasi ini",
-        ("zh", "refused") => "手环拒绝了这个地点",
-        (_, "refused") => "The band refused this place",
-        ("id", "polar") => "Terlalu dekat kutub: di atas 65° tidak setiap hari ada matahari terbit dan terbenam.",
-        ("zh", "polar") => "离极地太近：纬度 65° 以上并非每天都有日出日落。",
-        (_, "polar") => "Too close to the pole: above 65° not every day has a sunrise and sunset.",
-        ("id", "kemenag") => "Kemenag RI · 20°/18°",
-        ("zh", "kemenag") => "印尼宗教部 · 20°/18°",
-        (_, "kemenag") => "Kemenag (Indonesia) · 20°/18°",
-        ("id", "jakim") => "JAKIM · Malaysia",
-        ("zh", "jakim") => "JAKIM · 马来西亚",
-        (_, "jakim") => "JAKIM · Malaysia",
-        ("id", "mwl") => "Liga Muslim Dunia",
-        ("zh", "mwl") => "世界穆斯林联盟",
-        (_, "mwl") => "Muslim World League",
-        ("id", "isna") => "ISNA · Amerika Utara",
-        ("zh", "isna") => "北美伊斯兰协会",
-        (_, "isna") => "ISNA · North America",
-        ("zh", "ummalqura") => "乌姆古拉 · 麦加",
-        (_, "ummalqura") => "Umm al-Qura · Makkah",
-        _ => "",
-    }
+fn unix_seconds() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
 fn redraw() {
@@ -125,9 +99,13 @@ fn redraw() {
     }
 }
 
-fn note(text: String) {
+fn note(spot: Spot, text: String) {
     tracing::info!("{}", text);
-    state().note = text;
+    {
+        let mut s = state();
+        s.note = text;
+        s.spot = spot;
+    }
     redraw();
 }
 
@@ -144,20 +122,110 @@ fn button(label: &str, id: &str, primary: bool) -> ui::Element {
         .on(Event::Click, id)
 }
 
-fn build() -> ui::Element {
-    let s = state();
-    let l = s.lang.as_str();
-
-    let band_line = if s.band.is_empty() { tr(l, "unknown").to_string() } else { s.band.clone() };
-    let band_card = ui::Element::new(ElementType::Div, None)
+fn card() -> ui::Element {
+    ui::Element::new(ElementType::Div, None)
         .flex()
         .flex_direction(FlexDirection::Column)
         .gap(8)
         .padding(14)
         .radius(14)
         .bg("#1c1c1e")
+}
+
+// Buttons in columns: a flex row does not wrap in AstroBox, so a fourth
+// button would run out of the card
+fn grid(columns: &str) -> ui::Element {
+    ui::Element::new(ElementType::Grid, None).grid_template_columns(columns).gap(6)
+}
+
+fn with_note(parent: ui::Element, s: &State, spot: Spot) -> ui::Element {
+    if s.note.is_empty() || s.spot != spot { parent } else { parent.child(text(&s.note, 14, "#ff9f0a")) }
+}
+
+// Today's times at the picked place, to compare with the local schedule
+fn preview(s: &State, place: &Place, tz: f64) -> ui::Element {
+    let l = s.lang.as_str();
+    let days = (unix_seconds() as f64 + tz * 3600.0).div_euclid(86400.0) as i64;
+    let hijri_offset = s.settings.as_ref().and_then(|v| v.get("hijriOffset")).and_then(Value::as_i64).unwrap_or(0);
+    let settings = prayer::Settings { method: &s.method, hanafi: s.asr == "hanafi", hijri_offset };
+    let times = prayer::times(days, place.lat, place.lng, tz, &settings);
+    let mut cells = grid("1fr 1fr 1fr");
+    for (key, minutes) in ["fajr", "sunrise", "dhuhr", "asrTime", "maghrib", "isha"].iter().zip(times) {
+        cells = cells.child(
+            ui::Element::new(ElementType::Div, None)
+                .flex()
+                .flex_direction(FlexDirection::Column)
+                .child(text(tr(l, key), 12, "#8e8e93"))
+                .child(text(&prayer::clock(minutes), 17, "#ffffff")),
+        );
+    }
+    let (year, month, day) = prayer::civil_date(days);
+    ui::Element::new(ElementType::Div, None)
+        .flex()
+        .flex_direction(FlexDirection::Column)
+        .gap(6)
+        .child(text(&format!("{} · {:04}-{:02}-{:02}", tr(l, "preview"), year, month, day), 13, "#8e8e93"))
+        .child(cells)
+        .child(text(tr(l, "previewHint"), 12, "#8e8e93"))
+}
+
+fn place_card(s: &State, place: &Place, tz: f64) -> ui::Element {
+    let l = s.lang.as_str();
+    let mut methods = grid("1fr 1fr");
+    for code in METHODS {
+        methods = methods.child(button(tr(l, code), &format!("method:{}", code), *code == *s.method));
+    }
+    let mut asr = grid("1fr 1fr");
+    for code in ASR {
+        asr = asr.child(button(tr(l, code), &format!("asr:{}", code), *code == *s.asr));
+    }
+    let details = format!("{:.4}, {:.4} · {} · {}", place.lat, place.lng, place.timezone, places::offset_label(tz));
+    card()
+        .child(text(&place.label(), 18, "#ffffff"))
+        .child(text(&details, 13, "#8e8e93"))
+        .child(text(tr(l, "method"), 13, "#8e8e93"))
+        .child(methods)
+        .child(text(tr(l, "asr"), 13, "#8e8e93"))
+        .child(asr)
+        .child(preview(s, place, tz))
+        .child(button(tr(l, "send"), "send", true))
+}
+
+fn settings_card(s: &State) -> ui::Element {
+    let l = s.lang.as_str();
+    let mut card = card().child(text(tr(l, "settings"), 18, "#ffffff"));
+    let Some(saved) = &s.settings else {
+        return card.child(text(tr(l, "settingsOld"), 14, "#8e8e93"));
+    };
+    for (key, codes, columns) in CHOICES {
+        let current = s.draft.get(key).and_then(Value::as_str).unwrap_or_default();
+        let mut row = grid(columns);
+        for code in codes {
+            row = row.child(button(tr(l, code), &format!("set:{}:{}", key, code), *code == current));
+        }
+        card = card.child(text(tr(l, key), 13, "#8e8e93")).child(row);
+    }
+    let offset = s.draft.get("hijriOffset").and_then(Value::as_i64).unwrap_or(0);
+    let mut row = grid("1fr 1fr 1fr 1fr 1fr");
+    for n in -2..=2 {
+        let label = if n > 0 { format!("+{}", n) } else { n.to_string().replace('-', "−") };
+        row = row.child(button(&label, &format!("set:hijriOffset:{}", n), n == offset));
+    }
+    card = card.child(text(tr(l, "hijriOffset"), 13, "#8e8e93")).child(row);
+    if s.draft != *saved {
+        card = card.child(button(tr(l, "save"), "save", true));
+    }
+    card
+}
+
+fn build() -> ui::Element {
+    let s = state();
+    let l = s.lang.as_str();
+
+    let band_line = if s.band.is_empty() { tr(l, "unknown") } else { s.band.as_str() };
+    let band_card = card()
         .child(text(tr(l, "onBand"), 13, "#8e8e93"))
-        .child(text(&band_line, 16, "#ffffff"))
+        .child(text(band_line, 16, "#ffffff"))
         .child(button(tr(l, "check"), "check", false));
 
     let search_row = ui::Element::new(ElementType::Div, None)
@@ -182,8 +250,9 @@ fn build() -> ui::Element {
         .max_width(560)
         .child(text("KlikBand", 22, "#ffffff"))
         .child(text(tr(l, "subtitle"), 14, "#8e8e93"))
-        .child(band_card)
+        .child(with_note(band_card, &s, Spot::Band))
         .child(search_row);
+    root = with_note(root, &s, Spot::Search);
 
     for (i, place) in s.results.iter().enumerate() {
         let label = format!("{} · {}", place.label(), place.timezone);
@@ -191,38 +260,27 @@ fn build() -> ui::Element {
     }
 
     if let Some((place, tz)) = &s.picked {
-        // Two columns: a flex row does not wrap in AstroBox, and the fourth
-        // button ran out of the card
-        let mut methods = ui::Element::new(ElementType::Grid, None).grid_template_columns("1fr 1fr").gap(6);
-        for code in METHODS {
-            methods = methods.child(button(tr(l, code), &format!("method:{}", code), *code == *s.method));
-        }
-        let details = format!("{:.4}, {:.4} · {} · {}", place.lat, place.lng, place.timezone, places::offset_label(*tz));
-        root = root.child(
-            ui::Element::new(ElementType::Div, None)
-                .flex()
-                .flex_direction(FlexDirection::Column)
-                .gap(8)
-                .padding(14)
-                .radius(14)
-                .bg("#1c1c1e")
-                .child(text(&place.label(), 18, "#ffffff"))
-                .child(text(&details, 13, "#8e8e93"))
-                .child(text(tr(l, "method"), 13, "#8e8e93"))
-                .child(methods)
-                .child(button(tr(l, "send"), "send", true)),
-        );
+        root = root.child(with_note(place_card(&s, place, *tz), &s, Spot::Place));
     }
 
-    if !s.note.is_empty() {
-        root = root.child(text(&s.note, 14, "#ff9f0a"));
+    // Nothing is known of the band's settings before it has answered
+    if !s.band.is_empty() {
+        root = root.child(with_note(settings_card(&s), &s, Spot::Settings));
     }
     root
 }
 
-pub fn render(element_id: &str) {
-    state().root = Some(element_id.to_string());
+pub async fn render(element_id: &str) {
+    let stale = {
+        let mut s = state();
+        s.root = Some(element_id.to_string());
+        s.waiting.is_none() && unix_seconds().saturating_sub(s.answered_at) > FRESH_SECONDS
+    };
     ui::render(element_id, build());
+    // Asking the band takes a while, so the page shows first
+    if stale {
+        timer::set_timeout(100, "check").await;
+    }
 }
 
 // The text of an input event: either the value itself or { "value": ... }
@@ -240,16 +298,51 @@ pub async fn on_ui_event(id: &str, event: Event, payload: &str) {
         ("search", Event::Click) => search(),
         ("check", Event::Click) => check().await,
         ("send", Event::Click) => send().await,
-        (id, Event::Click) if id.starts_with("pick:") => {
-            if let Ok(i) = id[5..].parse::<usize>() {
+        ("save", Event::Click) => save().await,
+        (id, Event::Click) => {
+            if let Some(i) = id.strip_prefix("pick:").and_then(|i| i.parse().ok()) {
                 pick(i);
+            } else if let Some(code) = id.strip_prefix("method:") {
+                state().method = code.to_string();
+                redraw();
+            } else if let Some(code) = id.strip_prefix("asr:") {
+                state().asr = code.to_string();
+                redraw();
+            } else if let Some((key, code)) = id.strip_prefix("set:").and_then(|rest| rest.split_once(':')) {
+                let value = code.parse::<i64>().map(Value::from).unwrap_or_else(|_| Value::from(code));
+                state().draft.insert(key.to_string(), value);
+                redraw();
             }
         }
-        (id, Event::Click) if id.starts_with("method:") => {
-            state().method = id[7..].to_string();
-            redraw();
-        }
         _ => {}
+    }
+}
+
+// Timers bring { "payload": <what they were set with> }
+pub async fn on_timer(event_payload: &str) {
+    let event: Value = serde_json::from_str(event_payload).unwrap_or_default();
+    let payload = event.get("payload").and_then(Value::as_str).unwrap_or(event_payload);
+    if payload == "check" {
+        let waiting = state().waiting.is_some();
+        if !waiting {
+            check().await;
+        }
+    } else if let Some(message) = payload.strip_prefix("reply:").and_then(|n| n.parse::<u64>().ok()) {
+        let (late, spot, text) = {
+            let mut s = state();
+            let late = s.waiting == Some(message);
+            if late {
+                s.waiting = None;
+            }
+            let mut text = tr(&s.lang, "noReply").to_string();
+            if s.iphone {
+                text = format!("{} {}", text, tr(&s.lang, "iphoneHint"));
+            }
+            (late, s.spot, text)
+        };
+        if late {
+            note(spot, text);
+        }
     }
 }
 
@@ -268,12 +361,18 @@ fn search() {
                 let mut s = state();
                 s.results = results;
                 s.picked = None;
+                s.spot = Spot::Search;
                 s.note = if empty { tr(&lang, "none").into() } else { String::new() };
             }
             redraw();
         }
-        Err(e) => note(e),
+        Err(e) => search_failed(&lang, &e),
     }
+}
+
+fn search_failed(lang: &str, error: &str) {
+    tracing::info!("search: {}", error);
+    note(Spot::Search, tr(lang, "searchFailed").into());
 }
 
 fn pick(i: usize) {
@@ -283,7 +382,7 @@ fn pick(i: usize) {
     };
     let Some(place) = place else { return };
     if place.lat.abs() > MAX_LATITUDE {
-        note(tr(&lang, "polar").into());
+        note(Spot::Search, tr(&lang, "polar").into());
         return;
     }
     match places::utc_offset(&place) {
@@ -297,7 +396,7 @@ fn pick(i: usize) {
             }
             redraw();
         }
-        Err(e) => note(e),
+        Err(e) => search_failed(&lang, &e),
     }
 }
 
@@ -321,24 +420,61 @@ fn band_line(lang: &str, name: &str, tz: f64, method: &str, version: &str, clock
     line
 }
 
-async fn check() {
-    let lang = state().lang.clone();
-    match band::ask_state().await {
-        Ok(_) => note(tr(&lang, "waiting").into()),
-        Err(p) => note(tr(&lang, problem_key(p)).into()),
+// Counts a message as waiting before it goes out, since the answer may come
+// before the send returns
+fn start_waiting(spot: Spot) -> (u64, String) {
+    let (message, lang) = {
+        let mut s = state();
+        s.message += 1;
+        s.waiting = Some(s.message);
+        (s.message, s.lang.clone())
+    };
+    note(spot, tr(&lang, "waiting").into());
+    (message, lang)
+}
+
+async fn finish_sending(spot: Spot, message: u64, lang: &str, result: Result<usize, band::Problem>) {
+    match result {
+        Ok(_) => {
+            timer::set_timeout(REPLY_TIMEOUT_MS, &format!("reply:{}", message)).await;
+        }
+        Err(p) => {
+            state().waiting = None;
+            note(spot, tr(lang, problem_key(p)).into());
+        }
     }
 }
 
+async fn check() {
+    let (message, lang) = start_waiting(Spot::Band);
+    let result = band::ask_state().await;
+    finish_sending(Spot::Band, message, &lang, result).await;
+}
+
 async fn send() {
-    let (picked, method, lang) = {
+    let (picked, method, asr) = {
         let s = state();
-        (s.picked.clone(), s.method.clone(), s.lang.clone())
+        (s.picked.clone(), s.method.clone(), s.asr.clone())
     };
     let Some((place, tz)) = picked else { return };
-    match band::set_location(&place, tz, &method).await {
-        Ok(_) => note(tr(&lang, "waiting").into()),
-        Err(p) => note(tr(&lang, problem_key(p)).into()),
+    let (message, lang) = start_waiting(Spot::Place);
+    let result = band::set_location(&place, tz, &method, &asr).await;
+    finish_sending(Spot::Place, message, &lang, result).await;
+}
+
+// Sends only what differs from the band's settings
+async fn save() {
+    let changes: Map<String, Value> = {
+        let s = state();
+        let Some(saved) = &s.settings else { return };
+        s.draft.iter().filter(|(key, value)| saved.get(*key) != Some(*value)).map(|(k, v)| (k.clone(), v.clone())).collect()
+    };
+    if changes.is_empty() {
+        return;
     }
+    let (message, lang) = start_waiting(Spot::Settings);
+    let result = band::set_settings(changes).await;
+    finish_sending(Spot::Settings, message, &lang, result).await;
 }
 
 // A reply from KlikBand on the band
@@ -348,7 +484,13 @@ pub fn on_band_reply(payload: &str) {
         return;
     };
     tracing::info!("band reply: {}", reply);
-    let lang = state().lang.clone();
+    let lang = {
+        let mut s = state();
+        s.waiting = None;
+        s.answered_at = unix_seconds();
+        s.lang.clone()
+    };
+    let ok = reply.get("ok").and_then(Value::as_bool).unwrap_or(false);
     match reply.get("type").and_then(Value::as_str) {
         Some("state") => {
             let place = reply.pointer("/place/name").and_then(Value::as_str).unwrap_or("?");
@@ -361,12 +503,16 @@ pub fn on_band_reply(payload: &str) {
                 s.band = band_line(&lang, place, tz, method, &version, &clock);
                 s.band_version = version;
                 s.band_clock = clock;
+                // A place being picked keeps the school chosen for it
+                if let (None, Some(asr)) = (&s.picked, reply.get("asr").and_then(Value::as_str)) {
+                    s.asr = asr.to_string();
+                }
+                set_settings(&mut s, reply.get("settings"), false);
                 s.note.clear();
             }
             redraw();
         }
         Some("locationSaved") => {
-            let ok = reply.get("ok").and_then(Value::as_bool).unwrap_or(false);
             let name = reply.get("name").and_then(Value::as_str).unwrap_or("");
             if ok {
                 // What the band now uses is what was sent, so no need to ask it again
@@ -376,11 +522,42 @@ pub fn on_band_reply(payload: &str) {
                         s.band = band_line(&lang, name, tz, &s.method, &s.band_version, &s.band_clock);
                     }
                 }
-                note(format!("{}: {}", tr(&lang, "saved"), name));
+                note(Spot::Place, format!("{}: {}", tr(&lang, "saved"), name));
             } else {
-                note(tr(&lang, "refused").into());
+                note(Spot::Place, tr(&lang, "refused").into());
+            }
+        }
+        Some("settingsSaved") => {
+            if ok {
+                set_settings(&mut state(), reply.get("settings"), true);
+                note(Spot::Settings, tr(&lang, "settingsSaved").into());
+            } else {
+                note(Spot::Settings, tr(&lang, "settingsRefused").into());
             }
         }
         _ => {}
     }
+}
+
+// Takes over the band's settings; changes made here but not sent stay, unless
+// they have just been saved
+fn set_settings(s: &mut State, settings: Option<&Value>, saved: bool) {
+    let settings = settings.and_then(Value::as_object).cloned();
+    let mut draft = settings.clone().unwrap_or_default();
+    if let (false, Some(before)) = (saved, &s.settings) {
+        for (key, value) in &s.draft {
+            if before.get(key) != Some(value) && draft.contains_key(key) {
+                draft.insert(key.clone(), value.clone());
+            }
+        }
+    }
+    s.settings = settings;
+    s.draft = draft;
+}
+
+pub async fn load() {
+    let language = psys_host::os::astrobox_language().await;
+    let platform = psys_host::os::platform().await;
+    set_host(&language, &platform);
+    tracing::info!("loaded, language {}, platform {}", language, platform);
 }

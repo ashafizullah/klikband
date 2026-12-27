@@ -114,11 +114,13 @@ KlikBand 也可以通过 **Android** 手机上的 [Gadgetbridge](https://gadgetb
 
 如需城市列表中没有的地点（全球任意地方），请在 [AstroBox](https://astrobox.online) 中安装 **KlikBand** 插件（[Releases](https://github.com/ashafizullah/klikband/releases/latest) 页面中的 `KlikBand.abp`）：
 
-1. 将手环连接到 AstroBox，并在手环上打开 KlikBand。
-2. 在插件中搜索城市并选择，确认计算方法（已按所在国家选好），然后点击 **发送到手环**。
+1. 将手环连接到 AstroBox 并打开插件。手环上的 KlikBand 会随之打开，并显示当前使用的地点。
+2. 在插件中搜索城市并选择，对照显示的今日时间确认计算方法（已按所在国家选好）和晡礼时间，然后点击 **发送到手环**。
 3. 手环振动并显示“来自手机的位置”。该地点保存在手环上，并显示在 设置 › 城市 的最上方。
 
 只需一次：之后一切仍离线运行，手环也可以重新连接 Mi Fitness 或 Gadgetbridge。时间按该地的当地时间显示，倒计时和振动则按实际时刻，即使手环时钟仍在其他时区也准确。
+
+插件还可以更改 KlikBand 的语言、时间格式、时钟主题、记念与祈祷文字以及伊斯兰历日期修正（手环上需安装 KlikBand 1.28.0 或更高版本）。
 
 ## 构建
 

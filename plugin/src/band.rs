@@ -1,7 +1,7 @@
 // Talking to KlikBand on the band over interconnect. Messages are JSON
 // strings; see src/common/phone.js in the app for the other side.
 use astrobox_ng_wit::astrobox::psys_host;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::places::Place;
 
@@ -12,6 +12,8 @@ const MIN_VERSION_CODE: u32 = 56;
 // The first that knows the JAKIM method (1.26.0); an older one would keep its
 // own method
 const JAKIM_VERSION_CODE: u32 = 60;
+// The first that takes the Asr school and settings (1.28.0)
+const SETTINGS_VERSION_CODE: u32 = 64;
 
 // Why nothing was sent, as a key of the page's texts
 pub enum Problem {
@@ -75,7 +77,7 @@ pub async fn ask_state() -> Result<usize, Problem> {
     send(json!({ "type": "getState" }), MIN_VERSION_CODE).await
 }
 
-pub async fn set_location(place: &Place, tz: f64, method: &str) -> Result<usize, Problem> {
+pub async fn set_location(place: &Place, tz: f64, method: &str, asr: &str) -> Result<usize, Problem> {
     // The band accepts names up to 40 characters
     let name: String = place.name.chars().take(40).collect();
     send(json!({
@@ -85,8 +87,19 @@ pub async fn set_location(place: &Place, tz: f64, method: &str) -> Result<usize,
         "lng": (place.lng * 10000.0).round() / 10000.0,
         "tz": tz,
         "method": method,
-    }), if method == "jakim" { JAKIM_VERSION_CODE } else { MIN_VERSION_CODE })
+        "asr": asr,
+    }), if asr != "shafii" {
+        SETTINGS_VERSION_CODE
+    } else if method == "jakim" {
+        JAKIM_VERSION_CODE
+    } else {
+        MIN_VERSION_CODE
+    })
     .await
+}
+
+pub async fn set_settings(settings: Map<String, Value>) -> Result<usize, Problem> {
+    send(json!({ "type": "setSettings", "settings": settings }), SETTINGS_VERSION_CODE).await
 }
 
 // A reply from the band, from the interconnect-message event payload

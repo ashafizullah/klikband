@@ -1,10 +1,10 @@
-// KlikBand for AstroBox: sends a place picked on the phone to KlikBand on the
-// band over interconnect. Built for AstroBox plugin API level 3.
+// KlikBand for AstroBox: sends a place picked on the phone, and settings, to
+// KlikBand on the band over interconnect. Built for AstroBox plugin API level 3.
 //
 // AstroBox 2.2.0 never ran tasks handed to spawn() from a UI event, so event
 // work runs to completion with block_on before the callback returns.
 use astrobox_ng_wit::FutureReader;
-use astrobox_ng_wit::astrobox::psys_host::{self, ui_v3::Event};
+use astrobox_ng_wit::astrobox::psys_host::ui_v3::Event;
 use astrobox_ng_wit::exports::astrobox::psys_plugin::{
     event_v3::{self as event, EventType},
     lifecycle,
@@ -13,6 +13,8 @@ use astrobox_ng_wit::exports::astrobox::psys_plugin::{
 mod band;
 mod logger;
 mod places;
+mod prayer;
+mod text;
 mod view;
 
 struct KlikBand;
@@ -45,6 +47,8 @@ impl event::Guest for KlikBand {
     fn on_event(event_type: EventType, event_payload: String) -> FutureReader<String> {
         if let EventType::InterconnectMessage = event_type {
             view::on_band_reply(&event_payload);
+        } else if let EventType::Timer = event_type {
+            astrobox_ng_wit::block_on(view::on_timer(&event_payload));
         }
         reply()
     }
@@ -55,7 +59,7 @@ impl event::Guest for KlikBand {
     }
 
     fn on_ui_render(element_id: String) -> FutureReader<()> {
-        view::render(&element_id);
+        astrobox_ng_wit::block_on(view::render(&element_id));
         finished()
     }
 
@@ -67,9 +71,7 @@ impl event::Guest for KlikBand {
 impl lifecycle::Guest for KlikBand {
     fn on_load() {
         logger::init();
-        let lang = astrobox_ng_wit::block_on(async { psys_host::os::astrobox_language().await });
-        view::set_language(&lang);
-        tracing::info!("loaded, language {}", lang);
+        astrobox_ng_wit::block_on(view::load());
     }
 }
 

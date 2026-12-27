@@ -3,6 +3,8 @@
 import storage from '@system.storage'
 import { CALC_METHODS, DROPPED_METHODS, ASR_SHADOWS, locationOffset } from './prayer.js'
 import { loadAll } from './load.js'
+import { appOf } from './i18n.js'
+import { loadHijriOffset } from './hijri.js'
 
 export const CITIES = [
   { name: 'Weleri', lat: -6.9707, lng: 110.0697, tz: 7 },
@@ -67,16 +69,33 @@ function storedText(key, fallback, cb) {
   storage.get({ key, default: fallback, success: (data) => cb(data || fallback), fail: () => cb(fallback) })
 }
 
-// Called after the place, method or Asr school is saved (common/phone.js keeps
-// a copy, since it has to answer the phone at once)
-const changeListeners = []
+// The app (app.ux) keeps a copy of the place, since it has to answer the phone
+// at once, and counts its changes. Every page is built on its own, with its own
+// copy of this file, so a page that changes the place passes itself to reach
+// the app; the app's own code registers here instead.
+let appListener = null
 
 export function onPlaceChange(listener) {
-  changeListeners.push(listener)
+  appListener = listener
 }
 
-function store(key, value) {
-  storage.set({ key, value, success: () => changeListeners.forEach((listener) => listener()) })
+function store(key, value, page) {
+  const app = page ? appOf(page) : null
+  storage.set({
+    key,
+    value,
+    success: () => {
+      if (appListener) appListener()
+      else if (app && app.placeChanged) app.placeChanged()
+    }
+  })
+}
+
+// Goes up whenever the place, method or Asr school changes, so an open page can
+// tell that the phone has just sent another place
+export function placeVersion(page) {
+  const app = appOf(page)
+  return app && app.placeVersion ? app.placeVersion() : 0
 }
 
 // The place sent from the phone: { name, lat, lng, tz, custom: true } and the
@@ -122,32 +141,33 @@ function loadCalcMethod(cb) {
   storedText('calcMethod', 'kemenag', (code) => cb(knownMethod(code) || 'kemenag'))
 }
 
-export function saveCalcMethod(code) {
-  store('calcMethod', code)
+export function saveCalcMethod(code, page) {
+  store('calcMethod', code, page)
 }
 
 function loadAsrMethod(cb) {
   storedText('asrMethod', 'shafii', (code) => cb(ASR_SHADOWS[code] ? code : 'shafii'))
 }
 
-export function saveAsrMethod(code) {
-  store('asrMethod', code)
+export function saveAsrMethod(code, page) {
+  store('asrMethod', code, page)
 }
 
-// The selected place with the calculation method and Asr school it uses.
+// The selected place with the calculation method and Asr school it uses, and the
+// Hijri correction, since Umm al-Qura's Isha is later in Ramadan.
 // Defaults to Weleri, and to it again if the place from the phone is gone.
 export function loadCity(cb) {
   loadAll(
-    { name: (done) => storedText('city', CITIES[0].name, done), phone: loadPhoneCity, method: loadCalcMethod, asr: loadAsrMethod },
+    { name: (done) => storedText('city', CITIES[0].name, done), phone: loadPhoneCity, method: loadCalcMethod, asr: loadAsrMethod, hijriOffset: loadHijriOffset },
     (v) => {
       const place = (v.name === PHONE_CITY && v.phone) || CITIES.find((c) => c.name === v.name) || CITIES[0]
-      cb(Object.assign({}, place, { method: v.method, asr: v.asr }))
+      cb(Object.assign({}, place, { method: v.method, asr: v.asr, hijriOffset: v.hijriOffset }))
     }
   )
 }
 
-export function saveCity(name) {
-  store('city', name)
+export function saveCity(name, page) {
+  store('city', name, page)
 }
 
 // The time zone shown beside a place: WIB, WITA or WIT in Indonesia, UTC±h elsewhere

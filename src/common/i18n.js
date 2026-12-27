@@ -12,7 +12,7 @@ export const LANGUAGES = [
 // first frame, which would then show in Indonesian. So the language is also
 // kept on the app (app.ux), shared by all pages: a page that passes itself
 // gets it at once, in time for its first frame.
-function appOf(page) {
+export function appOf(page) {
   try {
     return page.$app.$def || null
   } catch (e) {
@@ -182,7 +182,7 @@ export const STRINGS = {
     clockScreen: 'Layar Jam',
     clockScreens: { auto: 'Otomatis', on: 'Nyala terus' },
     clockTheme: 'Tema Jam',
-    clockThemes: { green: 'Hijau', blue: 'Biru', gold: 'Emas', purple: 'Ungu', rose: 'Merah muda', mono: 'Monokrom' },
+    clockThemes: { green: 'Hijau', blue: 'Biru', gold: 'Emas', purple: 'Ungu', rose: 'Pink', mono: 'Monokrom' },
     prayer: 'Jadwal Sholat',
     tasbih: 'Tasbih',
     hijri: 'Hijriah',
@@ -242,7 +242,7 @@ export const STRINGS = {
     locationSet: 'Lokasi dari HP: {name}',
     calcMethod: 'Metode perhitungan',
     calcMethods: {
-      kemenag: 'Kemenag RI · 20°/18°',
+      kemenag: 'Kemenag RI · Indonesia',
       jakim: 'JAKIM · Malaysia',
       mwl: 'Liga Muslim Dunia',
       ummalqura: 'Umm al-Qura · Makkah',
@@ -438,7 +438,7 @@ export const STRINGS = {
     locationSet: 'Location from phone: {name}',
     calcMethod: 'Calculation method',
     calcMethods: {
-      kemenag: 'Kemenag (Indonesia) · 20°/18°',
+      kemenag: 'Kemenag · Indonesia',
       jakim: 'JAKIM · Malaysia',
       mwl: 'Muslim World League',
       ummalqura: 'Umm al-Qura · Makkah',
@@ -634,7 +634,7 @@ export const STRINGS = {
     locationSet: '来自手机的位置：{name}',
     calcMethod: '计算方法',
     calcMethods: {
-      kemenag: '印尼宗教部 · 20°/18°',
+      kemenag: '印尼宗教部 · 印度尼西亚',
       jakim: 'JAKIM · 马来西亚',
       mwl: '世界穆斯林联盟',
       ummalqura: '乌姆古拉 · 麦加',

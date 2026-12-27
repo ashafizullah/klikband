@@ -93,7 +93,7 @@ export default {
     else if (key === '⌫') this.backspace()
     else if (key === '=') this.equals()
     else if (OPERATORS.indexOf(key) >= 0) this.operator(key)
-    else if (key === '%') this.entry = numberToEntry(parseFloat(this.entry || '0') / 100)
+    else if (key === '%') this.percent()
     else if (key === '±') this.negate()
     else this.digit(key)
     this.render()
@@ -123,10 +123,7 @@ export default {
 
   // An operator after a result keeps calculating with it
   operator(op) {
-    if (this.done) {
-      this.tokens = []
-      this.done = false
-    }
+    this.keepResult()
     if (this.entry === '') this.tokens[this.tokens.length - 1] = op
     else this.tokens.push(this.entry.replace(/\.$/, ''), op)
     this.entry = ''
@@ -156,11 +153,20 @@ export default {
     if (this.entry === '' || this.entry === '-') this.entry = '0'
   },
 
+  percent() {
+    this.keepResult()
+    this.entry = numberToEntry(parseFloat(this.entry || '0') / 100)
+  },
+
+  // Changing a result makes it the first number of a new calculation
+  keepResult() {
+    if (!this.done) return
+    this.tokens = []
+    this.done = false
+  },
+
   negate() {
-    if (this.done) {
-      this.tokens = []
-      this.done = false
-    }
+    this.keepResult()
     const entry = this.entry || '0'
     this.entry = entry[0] === '-' ? entry.slice(1) : '-' + entry
   }

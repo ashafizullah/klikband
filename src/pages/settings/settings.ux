@@ -13,7 +13,10 @@
     <text class="section section-next {{w}}section {{w}}section-next {{r}}fit">{{calcMethodLabel}}</text>
     <div class="group {{w}}group {{r}}fit">
       <div class="option {{w}}option" for="{{calcMethods}}" onclick="selectCalcMethod($item.code)">
-        <text class="option-label {{w}}option-label">{{$item.label}}</text>
+        <div class="option-text {{w}}option-text {{r}}option-text">
+          <text class="option-label {{w}}option-label">{{$item.label}}</text>
+          <text if="{{$item.note}}" class="option-note {{w}}option-note">{{$item.note}}</text>
+        </div>
         <div class="radio {{$item.code === calcMethod ? 'radio-active ' + w + 'radio-active' : ''}} {{w}}radio"></div>
       </div>
     </div>
@@ -21,7 +24,9 @@
     <text class="section section-next {{w}}section {{w}}section-next {{r}}fit">{{asrMethodLabel}}</text>
     <div class="group {{w}}group {{r}}fit">
       <div class="option {{w}}option" for="{{asrMethods}}" onclick="selectAsrMethod($item.code)">
-        <text class="option-label {{w}}option-label">{{$item.label}}</text>
+        <div class="option-text {{w}}option-text {{r}}option-text">
+          <text class="option-label {{w}}option-label">{{$item.label}}</text>
+        </div>
         <div class="radio {{$item.code === asrMethod ? 'radio-active ' + w + 'radio-active' : ''}} {{w}}radio"></div>
       </div>
     </div>
@@ -153,12 +158,12 @@ export default {
   },
 
   selectCalcMethod(code) {
-    saveCalcMethod(code)
+    saveCalcMethod(code, this)
     this.calcMethod = code
   },
 
   selectAsrMethod(code) {
-    saveAsrMethod(code)
+    saveAsrMethod(code, this)
     this.asrMethod = code
   },
 
@@ -190,7 +195,11 @@ export default {
     this.scriptLabel = STRINGS[lang].script
     this.scripts = SCRIPTS.map((code) => ({ code, label: STRINGS[lang].scripts[code] }))
     this.calcMethodLabel = STRINGS[lang].calcMethod
-    this.calcMethods = CALC_METHOD_ORDER.map((code) => ({ code, label: STRINGS[lang].calcMethods[code] }))
+    // "JAKIM · Malaysia" is too long for one line, so it shows as two
+    this.calcMethods = CALC_METHOD_ORDER.map((code) => {
+      const [label, note] = STRINGS[lang].calcMethods[code].split(' · ')
+      return { code, label, note: note || '' }
+    })
     this.asrMethodLabel = STRINGS[lang].asrMethod
     this.asrMethods = Object.keys(ASR_SHADOWS).map((code) => ({ code, label: STRINGS[lang].asrMethods[code] }))
     this.clockFormatLabel = STRINGS[lang].clockFormat
@@ -254,6 +263,17 @@ export default {
 .option-label {
   font-size: 18px;
   color: #ffffff;
+}
+
+/* A fixed width: long labels wrap instead of running into the radio button */
+.option-text {
+  flex-direction: column;
+  width: 118px;
+}
+
+.option-note {
+  font-size: 13px;
+  color: #8e8e93;
 }
 
 .swatch-row {
@@ -321,6 +341,14 @@ export default {
   font-size: 11px;
 }
 
+.w-option-text {
+  width: 138px;
+}
+
+.w-option-note {
+  font-size: 8px;
+}
+
 .w-swatch {
   width: 8px;
   height: 8px;
@@ -346,5 +374,9 @@ export default {
 /* Round watches: full-width blocks narrow to what the circle shows */
 .r-fit {
   width: 160px;
+}
+
+.r-option-text {
+  width: 122px;
 }
 </style>

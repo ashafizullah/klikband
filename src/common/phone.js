@@ -18,9 +18,16 @@ import { loadCity, savePhoneCity, validPlace, onPlaceChange } from './cities.js'
 
 let link = null
 let current = null
+let version = 0
 
-function refresh() {
+// The place, method or Asr school changed, here or on a page
+export function placeChanged() {
+  version += 1
   loadCity((city) => (current = city))
+}
+
+export function placeVersion() {
+  return version
 }
 
 // send() takes an object (a JSON string is dropped without an error); the
@@ -32,13 +39,13 @@ function reply(data) {
 }
 
 function sendState() {
-  let version = ''
+  let versionName = ''
   try {
-    version = app.getInfo().versionName
+    versionName = app.getInfo().versionName
   } catch (e) {}
   const place = current ? { name: current.name, lat: current.lat, lng: current.lng, tz: current.tz, custom: !!current.custom } : null
   const clockOffset = -new Date().getTimezoneOffset() / 60
-  reply({ type: 'state', app: 'klikband', version, place, method: current && current.method, asr: current && current.asr, clockOffset })
+  reply({ type: 'state', app: 'klikband', version: versionName, place, method: current && current.method, asr: current && current.asr, clockOffset })
 }
 
 function setLocation(msg) {
@@ -76,8 +83,8 @@ function receive(event) {
 
 // Called once from app.ux; does nothing where interconnect is unavailable
 export function listenToPhone() {
-  refresh()
-  onPlaceChange(refresh)
+  placeChanged()
+  onPlaceChange(placeChanged)
   try {
     link = interconnect.instance()
     link.onmessage = receive

@@ -58,9 +58,9 @@ export default {
   // method sent with it
   select(code) {
     this.active = code
-    saveCity(code)
-    if (code !== PHONE_CITY) saveCalcMethod('kemenag')
-    else if (this.phone && this.phone.phoneMethod) saveCalcMethod(this.phone.phoneMethod)
+    saveCity(code, this)
+    if (code !== PHONE_CITY) saveCalcMethod('kemenag', this)
+    else if (this.phone && this.phone.phoneMethod) saveCalcMethod(this.phone.phoneMethod, this)
     router.back()
   }
 }

@@ -30,8 +30,9 @@
         <div class="button button-row {{w}}button {{w}}button-row {{r}}col-action" onclick="back">
           <text class="button-text {{w}}button-text" style="color: {{step > 0 ? '#ffffff' : '#636366'}};">{{t.previous}}</text>
         </div>
-        <div class="button button-row {{w}}button {{w}}button-row {{r}}col-action" onclick="restart">
-          <text class="button-text {{w}}button-text">{{t.reset}}</text>
+        <!-- Inline color: a changing class broke button sizes on the band -->
+        <div class="button button-row {{w}}button {{w}}button-row {{r}}col-action" style="background-color: {{confirming ? '#ff453a' : '#1c1c1e'}};" onclick="reset">
+          <text class="button-text {{w}}button-text">{{confirming ? t.sure : t.reset}}</text>
         </div>
       </div>
     </div>
@@ -50,6 +51,7 @@
 
 <script>
 import vibrator from '@system.vibrator'
+import storage from '@system.storage'
 import PRAYER_DHIKR from '../../common/dhikr.js'
 import { morningEveningDhikr } from '../../common/dhikrmorningevening.js'
 import { STRINGS, knownLanguage, loadLanguage, loadScript } from '../../common/i18n.js'
@@ -57,12 +59,17 @@ import { DHIKR as ARABIC_IMAGES } from '../../common/arabicdhikr.js'
 import { keepScreenOn, loadLayout } from '../../common/screen.js'
 import { loadAll } from '../../common/load.js'
 
-// Which dhikr set to show, from the router param `set`
+// Which dhikr set to show, from the router param `set`. An unfinished one goes
+// on where it was left for `keep` minutes: short after a prayer, so the next
+// prayer's dhikr starts from the beginning
 const SETS = {
-  prayer: { steps: () => PRAYER_DHIKR, title: 'dhikr' },
-  morning: { steps: () => morningEveningDhikr('morning'), title: 'dhikrMorning' },
-  evening: { steps: () => morningEveningDhikr('evening'), title: 'dhikrEvening' }
+  prayer: { steps: () => PRAYER_DHIKR, title: 'dhikr', keep: 30 },
+  morning: { steps: () => morningEveningDhikr('morning'), title: 'dhikrMorning', keep: 6 * 60 },
+  evening: { steps: () => morningEveningDhikr('evening'), title: 'dhikrEvening', keep: 6 * 60 }
 }
+
+// Reset needs a second tap within this time
+const CONFIRM_MS = 3000
 
 export default {
   protected: {
@@ -89,7 +96,8 @@ export default {
     note: '',
     longText: false,
     ready: false,
-    finished: false
+    finished: false,
+    confirming: false
   },
 
   onInit() {
@@ -97,14 +105,17 @@ export default {
     this.config = SETS[this.set] || SETS.prayer
     this.steps = this.config.steps()
     this.total = this.steps.length
+    this.storageKey = 'dhikr_' + (SETS[this.set] ? this.set : 'prayer')
+    const loadSaved = (cb) => storage.get({ key: this.storageKey, success: cb, fail: () => cb('') })
     // The Arabic image depends on the layout and the script
-    loadAll({ layout: loadLayout, lang: (cb) => loadLanguage(cb, this), script: loadScript }, (v) => {
+    loadAll({ layout: loadLayout, lang: (cb) => loadLanguage(cb, this), script: loadScript, saved: loadSaved }, (v) => {
       this.w = v.layout[0]
       this.frame = v.layout[1]
       this.r = v.layout[2]
       this.lang = v.lang
       this.t = STRINGS[v.lang]
       this.arabic = v.script === 'arabic'
+      this.resume(v.saved)
       this.render()
       this.ready = true
     })
@@ -116,6 +127,28 @@ export default {
 
   onHide() {
     keepScreenOn(false)
+  },
+
+  onDestroy() {
+    clearTimeout(this.confirmTimer)
+  },
+
+  resume(data) {
+    try {
+      const s = JSON.parse(data)
+      const age = Date.now() - s.at
+      const item = this.steps[s.step]
+      if (!item || !(age >= 0 && age < this.config.keep * 60000)) return
+      this.step = s.step
+      this.count = s.count > 0 && s.count < item.count ? s.count : 0
+    } catch (e) {}
+  },
+
+  // Nothing is kept at the start or once finished
+  save() {
+    const started = !this.finished && (this.step > 0 || this.count > 0)
+    const value = started ? JSON.stringify({ step: this.step, count: this.count, at: Date.now() }) : ''
+    storage.set({ key: this.storageKey, value })
   },
 
   render() {
@@ -140,6 +173,7 @@ export default {
       this.advance()
     } else {
       vibrator.vibrate({ mode: 'short' })
+      this.save()
     }
   },
 
@@ -153,6 +187,7 @@ export default {
       this.step += 1
       this.render()
     }
+    this.save()
     this.scrollTop()
   },
 
@@ -162,7 +197,19 @@ export default {
     this.step -= 1
     this.count = 0
     this.render()
+    this.save()
     this.scrollTop()
+  },
+
+  reset() {
+    if (!this.confirming) {
+      this.confirming = true
+      this.confirmTimer = setTimeout(() => (this.confirming = false), CONFIRM_MS)
+      return
+    }
+    clearTimeout(this.confirmTimer)
+    this.confirming = false
+    this.restart()
   },
 
   restart() {
@@ -170,6 +217,7 @@ export default {
     this.count = 0
     this.finished = false
     this.render()
+    this.save()
     this.scrollTop()
   },
 

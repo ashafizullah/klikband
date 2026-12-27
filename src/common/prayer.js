@@ -4,7 +4,7 @@
 // Sun position: the US Naval Observatory's "Approximate Solar Coordinates" formulas;
 // Julian day: Meeus, Astronomical Algorithms.
 
-import { toHijri } from './hijri.js'
+import { toHijriWithOffset } from './hijri.js'
 
 // Fajr and Isha sun angles (degrees below the horizon), or Isha as minutes
 // after Maghrib (longer in Ramadan for Umm al-Qura), and the safety margin in
@@ -121,7 +121,7 @@ export function realTime(placeDate, location) {
 }
 
 // Returns minutes since local midnight for each prayer time.
-// location: { lat, lng, tz, method, asr } from common/cities.js
+// location: { lat, lng, tz, method, asr, hijriOffset } from common/cities.js
 // Pages ask for the same day several times a minute, so the last few days are
 // kept; the returned object is shared and must not be changed.
 const CACHE_SIZE = 4
@@ -131,7 +131,7 @@ const cacheOrder = []
 export function prayerTimes(date, location) {
   const tz = locationOffset(date, location)
   const key = date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate() + ' ' +
-    location.lat + ',' + location.lng + ',' + tz + ',' + location.method + ',' + location.asr
+    location.lat + ',' + location.lng + ',' + tz + ',' + location.method + ',' + location.asr + ',' + location.hijriOffset
   if (!cache[key]) {
     if (cacheOrder.length >= CACHE_SIZE) delete cache[cacheOrder.shift()]
     cacheOrder.push(key)
@@ -161,8 +161,7 @@ function computeTimes(date, location, tz) {
   const fajr = !(fajrAngle >= sunset) || fajrAngle - sunset > fajrShare ? sunset + fajrShare : fajrAngle
   let isha
   if (method.ishaMinutes) {
-    // Ramadan by the arithmetic calendar, without the Hijri correction from Settings
-    const ramadan = method.ramadanIshaMinutes && toHijri(date).month === 9
+    const ramadan = method.ramadanIshaMinutes && toHijriWithOffset(date, location.hijriOffset || 0).month === 9
     isha = sunset + (ramadan ? method.ramadanIshaMinutes : method.ishaMinutes) / 60
   } else {
     const ishaAngle = hourAngle(-method.isha, lat, decl, true)
@@ -222,7 +221,7 @@ export function lastThirdOfNight(now, location) {
 }
 
 // The next prayer from `now`. After Isha it rolls over to tomorrow's schedule,
-// so `times` always holds the day that contains the next prayer.
+// which starts with Imsak, so `times` always holds the day that contains the next prayer.
 export function nextPrayer(now, location) {
   const nowMinutes = now.getHours() * 60 + now.getMinutes()
   let day = now
@@ -231,7 +230,7 @@ export function nextPrayer(now, location) {
   if (!key) {
     day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
     times = prayerTimes(day, location)
-    key = 'fajr'
+    key = PRAYER_ORDER[0]
   }
   return { key, day, times, nowMinutes, tomorrow: day !== now }
 }

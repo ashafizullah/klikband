@@ -49,7 +49,7 @@ import {
 } from '../../common/prayer.js'
 import { prayerAlert, LATE_ALERT } from '../../common/alert.js'
 import { STRINGS, loadLanguage, formatDate, formatDuration } from '../../common/i18n.js'
-import { zoneLabel, loadCity } from '../../common/cities.js'
+import { zoneLabel, loadCity, placeVersion } from '../../common/cities.js'
 import { keepScreenOn, loadLayout, loadClockFormat } from '../../common/screen.js'
 import { loadAll } from '../../common/load.js'
 
@@ -69,6 +69,7 @@ export default {
   },
 
   onInit() {
+    this.placeVersion = placeVersion(this)
     loadAll({ layout: loadLayout, lang: (cb) => loadLanguage(cb, this), city: loadCity, format: loadClockFormat }, (v) => {
       this.w = v.layout[0]
       this.frame = v.layout[1]
@@ -94,7 +95,17 @@ export default {
     clearInterval(this.timer)
   },
 
+  // Another place was sent from the phone while this page is open
+  reloadPlace() {
+    this.placeVersion = placeVersion(this)
+    loadCity((city) => {
+      this.city = city
+      this.refresh()
+    })
+  },
+
   tick() {
+    if (placeVersion(this) !== this.placeVersion) this.reloadPlace()
     const seconds = Math.ceil((this.target - Date.now()) / 1000)
     // Full refresh at the next prayer, and once a minute for the date
     this.ticks = (this.ticks || 0) + 1

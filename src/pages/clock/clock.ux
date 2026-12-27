@@ -57,7 +57,7 @@ import {
 } from '../../common/prayer.js'
 import { prayerAlert, LATE_ALERT } from '../../common/alert.js'
 import { STRINGS, loadLanguage, formatDate } from '../../common/i18n.js'
-import { loadCity } from '../../common/cities.js'
+import { loadCity, placeVersion } from '../../common/cities.js'
 import { toHijriWithOffset, loadHijriOffset } from '../../common/hijri.js'
 import { fastsFor, fastMoment, fastName } from '../../common/fasting.js'
 import {
@@ -155,6 +155,7 @@ export default {
   },
 
   onInit() {
+    this.placeVersion = placeVersion(this)
     this.batteryText = ''
     loadAll(
       {
@@ -245,8 +246,18 @@ export default {
     this.refresh()
   },
 
+  // Another place was sent from the phone while this page is open
+  reloadPlace() {
+    this.placeVersion = placeVersion(this)
+    loadCity((city) => {
+      this.cityData = city
+      this.refresh()
+    })
+  },
+
   tick() {
     if (!this.ready) return
+    if (placeVersion(this) !== this.placeVersion) this.reloadPlace()
     const now = new Date()
     const left = Math.ceil((this.target - now.getTime()) / 1000)
     if (left <= 0 && left > -LATE_ALERT) prayerAlert(this.t, this.nextKey)

@@ -26,6 +26,7 @@
 </template>
 
 <script>
+import storage from '@system.storage'
 import ASMAUL_HUSNA from '../../common/asmaulhusna.js'
 import { STRINGS, loadLanguage } from '../../common/i18n.js'
 import { keepScreenOn, loadLayout } from '../../common/screen.js'
@@ -60,6 +61,16 @@ export default {
       this.title = STRINGS[lang].asmaulhusna
       this.render()
     }, this)
+    // Reopen at the last page read
+    storage.get({
+      key: 'asmaulhusnaPage',
+      success: (data) => {
+        const page = parseInt(data, 10)
+        if (!(page > 0 && page < this.pageCount)) return
+        this.page = page
+        this.render()
+      }
+    })
   },
 
   onShow() {
@@ -74,6 +85,7 @@ export default {
     const next = this.page + n
     if (next < 0 || next >= this.pageCount) return
     this.page = next
+    storage.set({ key: 'asmaulhusnaPage', value: String(next) })
     this.render()
     // Jump back to the first name of the new page
     const scroller = this.$element('scroller')

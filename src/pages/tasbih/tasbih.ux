@@ -22,8 +22,9 @@
         <div class="button {{w}}button {{r}}button" onclick="nextTarget">
           <text class="button-text {{w}}button-text">{{t.target}}</text>
         </div>
-        <div class="button {{w}}button {{r}}button" onclick="reset">
-          <text class="button-text {{w}}button-text">{{t.reset}}</text>
+        <!-- Inline color: a changing class broke button sizes on the band -->
+        <div class="button {{w}}button {{r}}button" style="background-color: {{confirming ? '#ff453a' : '#1c1c1e'}};" onclick="reset">
+          <text class="button-text {{w}}button-text">{{confirming ? t.sure : t.reset}}</text>
         </div>
       </div>
     </div>
@@ -37,6 +38,8 @@ import { STRINGS, loadLanguage } from '../../common/i18n.js'
 import { keepScreenOn, loadLayout } from '../../common/screen.js'
 
 const TARGETS = [33, 99, 100]
+// Reset needs a second tap within this time
+const CONFIRM_MS = 3000
 // Progress bar width on bands, on wide screens and on round watches
 const BAR_WIDTH = { '': 140, 'w-': 76, 'r-': 68 }
 
@@ -49,7 +52,8 @@ export default {
     count: 0,
     target: 33,
     round: 0,
-    barWidth: 0
+    barWidth: 0,
+    confirming: false
   },
 
   onInit() {
@@ -84,6 +88,10 @@ export default {
     keepScreenOn(false)
   },
 
+  onDestroy() {
+    clearTimeout(this.confirmTimer)
+  },
+
   save() {
     this.updateBar()
     storage.set({
@@ -111,10 +119,21 @@ export default {
   nextTarget() {
     const i = TARGETS.indexOf(this.target)
     this.target = TARGETS[(i + 1) % TARGETS.length]
-    this.reset()
+    this.clear()
   },
 
   reset() {
+    if (!this.confirming) {
+      this.confirming = true
+      this.confirmTimer = setTimeout(() => (this.confirming = false), CONFIRM_MS)
+      return
+    }
+    clearTimeout(this.confirmTimer)
+    this.confirming = false
+    this.clear()
+  },
+
+  clear() {
     this.count = 0
     this.round = 0
     this.save()

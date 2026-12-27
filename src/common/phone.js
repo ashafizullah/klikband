@@ -28,6 +28,7 @@ import {
   saveClockTheme
 } from './screen.js'
 import { onSettingsChange } from './settings.js'
+import { writeFaceFile } from './watchface.js'
 
 let link = null
 let current = null
@@ -48,7 +49,10 @@ const SETTINGS = {
 // A setting was saved, here or on a page
 export function settingsChanged() {
   version += 1
-  loadCity((city) => (current = city))
+  loadCity((city) => {
+    current = city
+    writeFaceFile(city)
+  })
   Object.keys(SETTINGS).forEach((key) => SETTINGS[key].load((value) => (settings[key] = value)))
 }
 

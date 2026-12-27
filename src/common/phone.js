@@ -86,7 +86,7 @@ function sendState() {
 }
 
 function setLocation(msg) {
-  const place = { name: msg.name, lat: msg.lat, lng: msg.lng, tz: msg.tz, method: msg.method, asr: msg.asr }
+  const place = { name: msg.name, lat: msg.lat, lng: msg.lng, tz: msg.tz, method: msg.method, asr: msg.asr, highland: msg.highland === true }
   if (!validPlace(place)) {
     reply({ type: 'locationSaved', ok: false, error: 'invalid place' })
     return

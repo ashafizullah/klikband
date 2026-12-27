@@ -12,6 +12,7 @@ struct Method {
     dhuhr_margin: f64,
     sunrise_margin: f64,
     horizon: f64,
+    highland_horizon: f64,
 }
 
 fn method(code: &str) -> Method {
@@ -23,13 +24,14 @@ fn method(code: &str) -> Method {
         dhuhr_margin,
         sunrise_margin: margin,
         horizon: 0.8333,
+        highland_horizon: 0.8333,
     };
     match code {
         "jakim" => angles(18.0, 18.0, 1.0, 2.0),
         "mwl" => angles(18.0, 17.0, 0.0, 0.0),
         "ummalqura" => Method { isha_minutes: Some((90.0, 120.0)), ..angles(18.5, 0.0, 0.0, 0.0) },
         "isna" => angles(15.0, 15.0, 0.0, 0.0),
-        _ => Method { sunrise_margin: 3.0, horizon: 1.0, ..angles(20.0, 18.0, 2.0, 3.0) },
+        _ => Method { sunrise_margin: 3.0, horizon: 1.0, highland_horizon: 2.0, ..angles(20.0, 18.0, 2.0, 3.0) },
     }
 }
 
@@ -81,6 +83,7 @@ pub struct Settings<'a> {
     pub method: &'a str,
     pub hanafi: bool,
     pub hijri_offset: i64,
+    pub highland: bool,
 }
 
 // Fajr, sunrise, Dhuhr, Asr, Maghrib and Isha in minutes since midnight, on
@@ -94,7 +97,7 @@ pub fn times(days: i64, lat: f64, lng: f64, tz: f64, settings: &Settings) -> [i6
     let shadow = if settings.hanafi { 2.0 } else { 1.0 };
     let asr_alt = (1.0 / (shadow + (lat - decl).abs().tan())).atan().to_degrees();
     let near = |alt| hour_angle(alt, lat, decl, false).unwrap_or(0.0);
-    let sunset = near(-m.horizon);
+    let sunset = near(if settings.highland { -m.highland_horizon } else { -m.horizon });
 
     // Fajr and Isha stay within their share of the night far from the equator
     let night = 24.0 - 2.0 * sunset;

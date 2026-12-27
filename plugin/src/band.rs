@@ -80,6 +80,7 @@ pub async fn ask_state() -> Result<usize, Problem> {
 pub async fn set_location(place: &Place, tz: f64, method: &str, asr: &str) -> Result<usize, Problem> {
     // The band accepts names up to 40 characters
     let name: String = place.name.chars().take(40).collect();
+    let highland = place.highland();
     send(json!({
         "type": "setLocation",
         "name": name,
@@ -88,7 +89,8 @@ pub async fn set_location(place: &Place, tz: f64, method: &str, asr: &str) -> Re
         "tz": tz,
         "method": method,
         "asr": asr,
-    }), if asr != "shafii" {
+        "highland": highland,
+    }), if asr != "shafii" || (highland && method == "kemenag") {
         SETTINGS_VERSION_CODE
     } else if method == "jakim" {
         JAKIM_VERSION_CODE

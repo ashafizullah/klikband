@@ -11,6 +11,10 @@ pub struct Place {
     pub lat: f64,
     pub lng: f64,
     pub timezone: String,
+    // Metres above the sea
+    elevation: f64,
+    // GeoNames number of the regency or city it is in
+    regency: i64,
 }
 
 impl Place {
@@ -22,7 +26,17 @@ impl Place {
             .collect::<Vec<_>>()
             .join(", ")
     }
+
+    // Whether Kemenag's schedule (sihat.kemenag.go.id) has a later Maghrib and
+    // earlier sunrise here: it does for districts above 500 m, and for the
+    // city of Bogor, although that lies lower
+    pub fn highland(&self) -> bool {
+        self.country_code == "ID" && (self.elevation > HIGHLAND || self.regency == BOGOR)
+    }
 }
+
+const HIGHLAND: f64 = 500.0;
+const BOGOR: i64 = 1648470;
 
 // Nearer the poles some days have no sunrise or sunset; the band refuses these
 pub const MAX_LATITUDE: f64 = 65.0;
@@ -46,6 +60,8 @@ struct GeoResult {
     admin1: String,
     #[serde(default)]
     timezone: String,
+    elevation: Option<f64>,
+    admin2_id: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -84,6 +100,8 @@ pub fn search(query: &str, lang: &str) -> Result<Vec<Place>, String> {
             lat: r.latitude,
             lng: r.longitude,
             timezone: r.timezone,
+            elevation: r.elevation.unwrap_or(0.0),
+            regency: r.admin2_id.unwrap_or(0),
         })
         .collect())
 }

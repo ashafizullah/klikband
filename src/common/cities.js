@@ -70,15 +70,15 @@ function storedText(key, fallback, cb) {
   storage.get({ key, default: fallback, success: (data) => cb(data || fallback), fail: () => cb(fallback) })
 }
 
-// The place sent from the phone: { name, lat, lng, tz, custom: true } and the
-// calculation method sent with it (`phoneMethod`), or null
+// The place sent from the phone: { name, lat, lng, tz, highland, custom: true }
+// and the calculation method sent with it (`phoneMethod`), or null
 export function loadPhoneCity(cb) {
   storedText('phoneCity', '', (text) => {
     let city = null
     try {
       const data = JSON.parse(text)
       if (validPlace(data)) {
-        city = { name: data.name, lat: data.lat, lng: data.lng, tz: data.tz, custom: true }
+        city = { name: data.name, lat: data.lat, lng: data.lng, tz: data.tz, highland: data.highland === true, custom: true }
         const method = knownMethod(data.method)
         if (method) city.phoneMethod = method
       }
@@ -96,9 +96,9 @@ export function validPlace(p) {
 
 // Selects the place, with its method and Asr school when they were sent
 export function savePhoneCity(place) {
-  const { name, lat, lng, tz } = place
+  const { name, lat, lng, tz, highland } = place
   const method = knownMethod(place.method)
-  saveSetting('phoneCity', JSON.stringify({ name, lat, lng, tz, method }))
+  saveSetting('phoneCity', JSON.stringify({ name, lat, lng, tz, highland, method }))
   saveCity(PHONE_CITY)
   if (method) saveCalcMethod(method)
   if (ASR_SHADOWS[place.asr]) saveAsrMethod(place.asr)

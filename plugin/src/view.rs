@@ -147,7 +147,7 @@ fn preview(s: &State, place: &Place, tz: f64) -> ui::Element {
     let l = s.lang.as_str();
     let days = (unix_seconds() as f64 + tz * 3600.0).div_euclid(86400.0) as i64;
     let hijri_offset = s.settings.as_ref().and_then(|v| v.get("hijriOffset")).and_then(Value::as_i64).unwrap_or(0);
-    let settings = prayer::Settings { method: &s.method, hanafi: s.asr == "hanafi", hijri_offset };
+    let settings = prayer::Settings { method: &s.method, hanafi: s.asr == "hanafi", hijri_offset, highland: place.highland() };
     let times = prayer::times(days, place.lat, place.lng, tz, &settings);
     let mut cells = grid("1fr 1fr 1fr");
     for (key, minutes) in ["fajr", "sunrise", "dhuhr", "asrTime", "maghrib", "isha"].iter().zip(times) {

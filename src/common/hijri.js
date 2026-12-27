@@ -1,4 +1,5 @@
 import storage from '@system.storage'
+import { saveSetting } from './settings.js'
 
 // Tabular (arithmetic) Hijri calendar. May differ by ±1 day from official
 // dates, which are set month by month from moon sighting or local reckoning.
@@ -38,6 +39,6 @@ export function loadHijriOffset(cb) {
   })
 }
 
-export function saveHijriOffset(offset) {
-  storage.set({ key: 'hijriOffset', value: String(offset) })
+export function saveHijriOffset(offset, page) {
+  saveSetting('hijriOffset', String(offset), page)
 }

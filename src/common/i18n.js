@@ -1,6 +1,7 @@
 // App languages: id (Indonesian), en (English), zh (Chinese).
 // The choice is kept in storage; Indonesian is the default.
 import storage from '@system.storage'
+import { appOf, saveSetting } from './settings.js'
 
 export const LANGUAGES = [
   { code: 'id', label: 'Indonesia' },
@@ -11,27 +12,27 @@ export const LANGUAGES = [
 // Every page is built on its own, and storage answers only after a page's
 // first frame, which would then show in Indonesian. So the language is also
 // kept on the app (app.ux), shared by all pages: a page that passes itself
-// gets it at once, in time for its first frame.
-export function appOf(page) {
-  try {
-    return page.$app.$def || null
-  } catch (e) {
-    return null
-  }
+// gets it at once, in time for its first frame. A language sent from the phone
+// replaces it.
+function languageOf(app) {
+  if (!app) return ''
+  const sent = app.languageFromPhone && app.languageFromPhone()
+  if (sent) app.language = sent
+  return STRINGS[app.language] ? app.language : ''
 }
 
 // The language the app already knows, or Indonesian before it has read
 // storage. For pages that wait on several loaders before their first
 // complete frame.
 export function knownLanguage(page) {
-  const app = appOf(page)
-  return app && STRINGS[app.language] ? app.language : 'id'
+  return languageOf(appOf(page)) || 'id'
 }
 
 export function loadLanguage(cb, page) {
   const app = page ? appOf(page) : null
-  if (app && STRINGS[app.language]) {
-    cb(app.language)
+  const known = languageOf(app)
+  if (known) {
+    cb(known)
     return
   }
   storage.get({
@@ -47,8 +48,10 @@ export function loadLanguage(cb, page) {
 }
 
 export function saveLanguage(code, page) {
-  storage.set({ key: 'language', value: code })
+  saveSetting('language', code, page)
   const app = page ? appOf(page) : null
+  // Drops one sent from the phone earlier, which this choice replaces
+  languageOf(app)
   if (app) app.language = code
 }
 
@@ -64,8 +67,8 @@ export function loadScript(cb) {
   })
 }
 
-export function saveScript(code) {
-  storage.set({ key: 'script', value: code })
+export function saveScript(code, page) {
+  saveSetting('script', code, page)
 }
 
 export const STRINGS = {
@@ -240,6 +243,7 @@ export const STRINGS = {
     city: 'Kota',
     fromPhone: 'Dari HP',
     locationSet: 'Lokasi dari HP: {name}',
+    settingsSet: 'Pengaturan dari HP disimpan',
     calcMethod: 'Metode perhitungan',
     calcMethods: {
       kemenag: 'Kemenag RI · Indonesia',
@@ -436,6 +440,7 @@ export const STRINGS = {
     city: 'City',
     fromPhone: 'From phone',
     locationSet: 'Location from phone: {name}',
+    settingsSet: 'Settings from phone saved',
     calcMethod: 'Calculation method',
     calcMethods: {
       kemenag: 'Kemenag · Indonesia',
@@ -632,6 +637,7 @@ export const STRINGS = {
     city: '城市',
     fromPhone: '来自手机',
     locationSet: '来自手机的位置：{name}',
+    settingsSet: '已保存手机发来的设置',
     calcMethod: '计算方法',
     calcMethods: {
       kemenag: '印尼宗教部 · 印度尼西亚',

@@ -3,7 +3,7 @@
 import storage from '@system.storage'
 import { CALC_METHODS, DROPPED_METHODS, ASR_SHADOWS, locationOffset } from './prayer.js'
 import { loadAll } from './load.js'
-import { appOf } from './i18n.js'
+import { saveSetting } from './settings.js'
 import { loadHijriOffset } from './hijri.js'
 
 export const CITIES = [
@@ -69,35 +69,6 @@ function storedText(key, fallback, cb) {
   storage.get({ key, default: fallback, success: (data) => cb(data || fallback), fail: () => cb(fallback) })
 }
 
-// The app (app.ux) keeps a copy of the place, since it has to answer the phone
-// at once, and counts its changes. Every page is built on its own, with its own
-// copy of this file, so a page that changes the place passes itself to reach
-// the app; the app's own code registers here instead.
-let appListener = null
-
-export function onPlaceChange(listener) {
-  appListener = listener
-}
-
-function store(key, value, page) {
-  const app = page ? appOf(page) : null
-  storage.set({
-    key,
-    value,
-    success: () => {
-      if (appListener) appListener()
-      else if (app && app.placeChanged) app.placeChanged()
-    }
-  })
-}
-
-// Goes up whenever the place, method or Asr school changes, so an open page can
-// tell that the phone has just sent another place
-export function placeVersion(page) {
-  const app = appOf(page)
-  return app && app.placeVersion ? app.placeVersion() : 0
-}
-
 // The place sent from the phone: { name, lat, lng, tz, custom: true } and the
 // calculation method sent with it (`phoneMethod`), or null
 export function loadPhoneCity(cb) {
@@ -122,13 +93,14 @@ export function validPlace(p) {
     typeof p.tz === 'number' && p.tz >= -12 && p.tz <= 14
 }
 
-// Selects the place, with its method when one was sent
+// Selects the place, with its method and Asr school when they were sent
 export function savePhoneCity(place) {
   const { name, lat, lng, tz } = place
   const method = knownMethod(place.method)
-  store('phoneCity', JSON.stringify({ name, lat, lng, tz, method }))
+  saveSetting('phoneCity', JSON.stringify({ name, lat, lng, tz, method }))
   saveCity(PHONE_CITY)
   if (method) saveCalcMethod(method)
+  if (ASR_SHADOWS[place.asr]) saveAsrMethod(place.asr)
 }
 
 // Calculation method and Asr school (keys of CALC_METHODS and ASR_SHADOWS in prayer.js)
@@ -142,7 +114,7 @@ function loadCalcMethod(cb) {
 }
 
 export function saveCalcMethod(code, page) {
-  store('calcMethod', code, page)
+  saveSetting('calcMethod', code, page)
 }
 
 function loadAsrMethod(cb) {
@@ -150,7 +122,7 @@ function loadAsrMethod(cb) {
 }
 
 export function saveAsrMethod(code, page) {
-  store('asrMethod', code, page)
+  saveSetting('asrMethod', code, page)
 }
 
 // The selected place with the calculation method and Asr school it uses, and the
@@ -167,7 +139,7 @@ export function loadCity(cb) {
 }
 
 export function saveCity(name, page) {
-  store('city', name, page)
+  saveSetting('city', name, page)
 }
 
 // The time zone shown beside a place: WIB, WITA or WIT in Indonesia, UTC±h elsewhere

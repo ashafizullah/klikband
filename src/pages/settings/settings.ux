@@ -94,6 +94,7 @@ import {
   loadClockTheme,
   saveClockTheme
 } from '../../common/screen.js'
+import { followSettings, unfollowSettings } from '../../common/settings.js'
 
 export default {
   private: {
@@ -133,19 +134,34 @@ export default {
       this.r = r
     })
     loadLanguage((lang) => this.apply(lang), this)
+  },
+
+  // Also runs when returning from the city picker, and when the phone sends
+  // a place or settings while the page is open
+  load() {
+    loadLanguage((lang) => this.apply(lang), this)
     loadScript((code) => (this.script = code))
     loadClockFormat((code) => (this.clockFormat = code))
     loadClockScreen((code) => (this.clockScreen = code))
     loadClockTheme((code) => (this.clockTheme = code))
-  },
-
-  // Also runs when returning from the city picker
-  onShow() {
     loadCity((city) => {
       this.cityName = city.name
       this.calcMethod = city.method
       this.asrMethod = city.asr
     })
+  },
+
+  onShow() {
+    this.load()
+    followSettings(this, () => this.load())
+  },
+
+  onHide() {
+    unfollowSettings(this)
+  },
+
+  onDestroy() {
+    unfollowSettings(this)
   },
 
   openCities() {
@@ -168,22 +184,22 @@ export default {
   },
 
   selectScript(code) {
-    saveScript(code)
+    saveScript(code, this)
     this.script = code
   },
 
   selectClockFormat(code) {
-    saveClockFormat(code)
+    saveClockFormat(code, this)
     this.clockFormat = code
   },
 
   selectClockScreen(code) {
-    saveClockScreen(code)
+    saveClockScreen(code, this)
     this.clockScreen = code
   },
 
   selectClockTheme(code) {
-    saveClockTheme(code)
+    saveClockTheme(code, this)
     this.clockTheme = code
   },
 

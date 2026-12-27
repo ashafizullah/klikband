@@ -1,17 +1,21 @@
 <script>
-import { listenToPhone, placeChanged, placeVersion } from './common/phone.js'
+import { listenToPhone, settingsChanged, settingsVersion, languageFromPhone } from './common/phone.js'
 
 export default {
   onCreate() {
     console.log('app created')
     listenToPhone()
   },
-  // Called by pages (common/cities.js), which cannot share a module's state with the app
-  placeChanged() {
-    placeChanged()
+  // Called by pages (common/settings.js and i18n.js), which cannot share a
+  // module's state with the app
+  settingsChanged() {
+    settingsChanged()
   },
-  placeVersion() {
-    return placeVersion()
+  settingsVersion() {
+    return settingsVersion()
+  },
+  languageFromPhone() {
+    return languageFromPhone()
   },
   onDestroy() {
     console.log('app destroyed')

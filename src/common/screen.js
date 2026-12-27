@@ -1,6 +1,7 @@
 import brightness from '@system.brightness'
 import device from '@system.device'
 import storage from '@system.storage'
+import { saveSetting } from './settings.js'
 
 // Keep the screen on while a reading or counting page is visible
 export function keepScreenOn(on) {
@@ -22,8 +23,8 @@ export function loadClockScreen(cb) {
   })
 }
 
-export function saveClockScreen(code) {
-  storage.set({ key: 'clockScreen', value: code })
+export function saveClockScreen(code, page) {
+  saveSetting('clockScreen', code, page)
 }
 
 // How times are shown: '24h' (default, 13:05) or '12h' (1:05, with AM/PM
@@ -39,8 +40,8 @@ export function loadClockFormat(cb) {
   })
 }
 
-export function saveClockFormat(code) {
-  storage.set({ key: 'clockFormat', value: code })
+export function saveClockFormat(code, page) {
+  saveSetting('clockFormat', code, page)
 }
 
 // Clock color themes, in the order a long press on Clock cycles through.
@@ -67,8 +68,8 @@ export function loadClockTheme(cb) {
   })
 }
 
-export function saveClockTheme(code) {
-  storage.set({ key: 'clockTheme', value: code })
+export function saveClockTheme(code, page) {
+  saveSetting('clockTheme', code, page)
 }
 
 // Wide screens such as Band 9 Pro (336 x 480) get their own layout. Pages add

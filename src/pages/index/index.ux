@@ -16,6 +16,7 @@
 import router from '@system.router'
 import { STRINGS, loadLanguage } from '../../common/i18n.js'
 import { loadLayout } from '../../common/screen.js'
+import { followSettings, unfollowSettings } from '../../common/settings.js'
 
 // Add new categories here; `key` refers to STRINGS in common/i18n.js
 const MENU = [
@@ -56,6 +57,16 @@ export default {
   // Also runs when returning from Settings, so a language change shows up
   onShow() {
     loadLanguage((lang) => this.apply(lang), this)
+    // The language may also come from the phone while the menu is open
+    followSettings(this, () => loadLanguage((lang) => this.apply(lang), this))
+  },
+
+  onHide() {
+    unfollowSettings(this)
+  },
+
+  onDestroy() {
+    unfollowSettings(this)
   },
 
   apply(lang) {

@@ -56,7 +56,7 @@ export default {
 
   shift(n) {
     this.offset = Math.max(-2, Math.min(2, this.offset + n))
-    saveHijriOffset(this.offset)
+    saveHijriOffset(this.offset, this)
     this.render()
   },
 

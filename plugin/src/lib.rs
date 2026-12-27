@@ -17,6 +17,14 @@ mod view;
 
 struct KlikBand;
 
+// Rust 1.100's own _Exit imports wasi:cli/exit's exit-with-code, which
+// AstroBox 2.2.7 on iPhone does not have, so the plugin would not install.
+// A plugin never exits by itself; stopping with a trap is enough.
+#[unsafe(no_mangle)]
+extern "C" fn _Exit(_code: i32) -> ! {
+    core::arch::wasm32::unreachable()
+}
+
 fn reply() -> FutureReader<String> {
     let (writer, reader) = astrobox_ng_wit::wit_future::new::<String>(String::new);
     astrobox_ng_wit::spawn(async move {

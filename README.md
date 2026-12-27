@@ -90,6 +90,8 @@ There are two ways. AstroBox is the easier one; Gadgetbridge works too.
 1. Install AstroBox and connect the band, with your Xiaomi account or the band's key.
 2. Search the store for **KlikBand** and install it on the band.
 
+**On an iPhone:** the band hides extra apps while it is connected to an iPhone, so KlikBand may be missing from the band's app list, even under **More**, although AstroBox says it is installed. In AstroBox on the iPhone, turn on **Settings → General → Android Compatibility Mode**, then disconnect the band and connect it again. KlikBand then shows up on the band and runs without the phone. That connection may drop after a while, and the app can be hidden again once the band connects to the iPhone the usual way; repeat the steps if it is.
+
 Need the band's key? **[KlikBand Auth Key](tools/auth-key#readme)** reads it from your Xiaomi account on Windows or Mac, no phone or cable needed ([download](https://github.com/ashafizullah/klikband/releases/tag/auth-key)).
 
 AstroBox also offers KlikBand's updates, and its [KlikBand plugin](#location-from-the-phone) sends any place in the world to the band. You can also download the `.rpk` file from [Releases](https://github.com/ashafizullah/klikband/releases/latest) and open it with AstroBox. Tried on a Smart Band 9 from a Mac.

@@ -173,7 +173,7 @@ Done! 🎉
 
 ## FAQ
 
-**Does it work with an iPhone?** Not yet, because Gadgetbridge is Android-only.
+**Does it work with an iPhone?** Yes, but with AstroBox instead of this guide, since Gadgetbridge is Android-only: see [Easiest: AstroBox](../README.md#easiest-astrobox), including the note for iPhone.
 
 **Is my band rooted or reflashed?** No. KlikBand is just an extra app; the band's system is not changed.
 

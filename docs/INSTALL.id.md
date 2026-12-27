@@ -173,7 +173,7 @@ Selesai! 🎉
 
 ## Pertanyaan umum
 
-**Bisa pakai iPhone?** Belum bisa, karena Gadgetbridge hanya ada di Android.
+**Bisa pakai iPhone?** Bisa, tetapi lewat AstroBox, bukan panduan ini, karena Gadgetbridge hanya ada di Android: lihat [cara AstroBox](../README.id.md#paling-mudah-astrobox), termasuk catatan untuk iPhone.
 
 **Apakah band saya di-root atau diganti firmware-nya?** Tidak. KlikBand hanya aplikasi tambahan, sistem band tidak diubah.
 

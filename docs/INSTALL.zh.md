@@ -173,7 +173,7 @@ adb shell am start -a android.intent.action.VIEW -t application/octet-stream -d 
 
 ## 问答
 
-**支持 iPhone 吗？** 暂不支持，因为 Gadgetbridge 只有 Android 版。
+**支持 iPhone 吗？** 支持，但要用 AstroBox，而不是本指南，因为 Gadgetbridge 只有 Android 版：请看 [AstroBox 安装方法](../README.zh.md#最简单astrobox)，包括 iPhone 说明。
 
 **手环会被 root 或刷机吗？** 不会。KlikBand 只是一个附加应用，不会改动手环系统。
 

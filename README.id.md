@@ -37,7 +37,7 @@
 
 ## Fitur
 
-- **Jam**: halaman bergaya watch face berisi jam, tanggal Masehi dan Hijriah, sholat berikutnya dengan hitung mundur dan bar progres, serta jadwal 5 waktu hari ini (saat Ramadhan, Maghrib tampil sebagai Berbuka), dan dari Maghrib sampai Imsak nama puasa besok. Layar mati seperti biasa; pilih Layar Jam › Nyala terus di Pengaturan agar layar tetap menyala dan getaran waktu sholat datang tepat waktu; geser ke kiri untuk pintasan ke Dzikir Sholat, Dzikir Pagi Petang dan Arah Kiblat; tekan lama untuk ganti tema warna (hijau, biru, emas, ungu, merah muda, monokrom), juga di Pengaturan › Tema Jam
+- **Jam**: halaman bergaya watch face berisi jam, tanggal Masehi dan Hijriah, sholat berikutnya dengan hitung mundur dan bar progres, serta jadwal 5 waktu hari ini (saat Ramadhan, Maghrib tampil sebagai Berbuka), dan dari Maghrib sampai Imsak nama puasa besok. Layar mati seperti biasa; pilih Layar Jam › Nyala terus di Pengaturan agar layar tetap menyala dan getaran waktu sholat datang tepat waktu; geser ke kiri untuk pintasan ke Dzikir Sholat, Dzikir Pagi Petang dan Arah Kiblat; tekan lama untuk ganti tema warna (hijau, biru, emas, ungu, pink, monokrom), juga di Pengaturan › Tema Jam
 - **Islam**
   - **Hari Ini**: tanggal Masehi dan Hijriah, sholat berikutnya, serta puasa sunnah hari ini dan besok; di hari puasa (Ramadhan atau sunnah) ada hitung mundur ke Imsak atau waktu berbuka beserta nama puasanya, dan di hari Jumat pengingat membaca Al-Kahfi
   - **Dzikir Sholat**: penghitung berpanduan sesuai [Rumaysho](https://rumaysho.com/1997-dzikir-setelah-shalat.html)
@@ -89,6 +89,8 @@ Ada dua cara. Lewat AstroBox lebih mudah; lewat Gadgetbridge juga bisa.
 
 1. Pasang AstroBox lalu sambungkan band, dengan akun Xiaomi atau kunci band.
 2. Cari **KlikBand** di toko lalu pasang ke band.
+
+**Di iPhone:** band menyembunyikan aplikasi tambahan selama tersambung ke iPhone, jadi KlikBand bisa tidak ada di daftar aplikasi band, juga di **Lainnya**, padahal menurut AstroBox sudah terpasang. Di AstroBox iPhone, nyalakan **Pengaturan → General → Android Compatibility Mode**, lalu putuskan band dan sambungkan lagi. KlikBand akan muncul di band dan berjalan tanpa HP. Sambungan mode ini bisa putus setelah beberapa saat, dan aplikasinya bisa tersembunyi lagi begitu band tersambung ke iPhone secara biasa; kalau begitu, ulangi langkahnya.
 
 Perlu kunci band? **[KlikBand Auth Key](tools/auth-key/README.id.md)** mengambilnya dari akun Xiaomi kamu di Windows atau Mac, tanpa HP atau kabel ([unduh](https://github.com/ashafizullah/klikband/releases/tag/auth-key)).
 

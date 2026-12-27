@@ -90,6 +90,8 @@
 1. 安装 AstroBox，用小米账号或手环钥匙连接手环。
 2. 在商店中搜索 **KlikBand** 并安装到手环。
 
+**使用 iPhone 时：** 手环连接 iPhone 期间会隐藏额外安装的应用，所以即使 AstroBox 显示已安装，手环的应用列表（包括**更多**）里也可能找不到 KlikBand。请在 iPhone 版 AstroBox 中打开 **设置 → General → Android Compatibility Mode**，然后断开手环并重新连接。之后 KlikBand 会出现在手环上，无需手机即可运行。该模式的连接可能过一会儿就断开；手环以普通方式重新连接 iPhone 后，应用也可能再次被隐藏，届时重复以上步骤即可。
+
 需要手环钥匙？**[KlikBand Auth Key](tools/auth-key#readme)** 在 Windows 或 Mac 上从你的小米账号读取，无需手机或数据线（[下载](https://github.com/ashafizullah/klikband/releases/tag/auth-key)，界面为印尼语）。
 
 AstroBox 也会推送 KlikBand 的更新，AstroBox 中的 [KlikBand 插件](#来自手机的位置)可以把世界上任何地点发送到手环。也可以从 [Releases](https://github.com/ashafizullah/klikband/releases/latest) 下载 `.rpk` 文件，用 AstroBox 打开。已在 Mac 上对小米手环 9 试过。

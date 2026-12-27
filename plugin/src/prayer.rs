@@ -10,16 +10,26 @@ struct Method {
     isha_minutes: Option<(f64, f64)>,
     margin: f64,
     dhuhr_margin: f64,
+    sunrise_margin: f64,
+    horizon: f64,
 }
 
 fn method(code: &str) -> Method {
-    let angles = |fajr, isha, margin, dhuhr_margin| Method { fajr, isha, isha_minutes: None, margin, dhuhr_margin };
+    let angles = |fajr, isha, margin, dhuhr_margin| Method {
+        fajr,
+        isha,
+        isha_minutes: None,
+        margin,
+        dhuhr_margin,
+        sunrise_margin: margin,
+        horizon: 0.8333,
+    };
     match code {
         "jakim" => angles(18.0, 18.0, 1.0, 2.0),
         "mwl" => angles(18.0, 17.0, 0.0, 0.0),
-        "ummalqura" => Method { fajr: 18.5, isha: 0.0, isha_minutes: Some((90.0, 120.0)), margin: 0.0, dhuhr_margin: 0.0 },
+        "ummalqura" => Method { isha_minutes: Some((90.0, 120.0)), ..angles(18.5, 0.0, 0.0, 0.0) },
         "isna" => angles(15.0, 15.0, 0.0, 0.0),
-        _ => angles(20.0, 18.0, 2.0, 2.0),
+        _ => Method { sunrise_margin: 3.0, horizon: 1.0, ..angles(20.0, 18.0, 2.0, 3.0) },
     }
 }
 
@@ -84,7 +94,7 @@ pub fn times(days: i64, lat: f64, lng: f64, tz: f64, settings: &Settings) -> [i6
     let shadow = if settings.hanafi { 2.0 } else { 1.0 };
     let asr_alt = (1.0 / (shadow + (lat - decl).abs().tan())).atan().to_degrees();
     let near = |alt| hour_angle(alt, lat, decl, false).unwrap_or(0.0);
-    let sunset = near(-0.8333);
+    let sunset = near(-m.horizon);
 
     // Fajr and Isha stay within their share of the night far from the equator
     let night = 24.0 - 2.0 * sunset;
@@ -105,7 +115,7 @@ pub fn times(days: i64, lat: f64, lng: f64, tz: f64, settings: &Settings) -> [i6
     let minutes = |hours: f64, margin: f64| (hours * 60.0 + margin).ceil() as i64;
     [
         minutes(noon - twilight(m.fajr), m.margin),
-        minutes(noon - sunset, -m.margin),
+        minutes(noon - sunset, -m.sunrise_margin),
         minutes(noon, m.dhuhr_margin),
         minutes(noon + near(asr_alt), m.margin),
         minutes(noon + sunset, m.margin),

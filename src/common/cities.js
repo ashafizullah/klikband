@@ -1,5 +1,6 @@
 // Cities for prayer times: Indonesian province capitals plus a few other cities.
 // tz = hours offset from UTC (WIB 7, WITA 8, WIT 9)
+// highland = Kemenag's schedule has a later Maghrib and earlier sunrise there
 import storage from '@system.storage'
 import { CALC_METHODS, DROPPED_METHODS, ASR_SHADOWS, locationOffset } from './prayer.js'
 import { loadAll } from './load.js'
@@ -13,12 +14,12 @@ export const CITIES = [
   { name: 'Surakarta', lat: -7.5755, lng: 110.8243, tz: 7 },
   { name: 'Yogyakarta', lat: -7.7956, lng: 110.3695, tz: 7 },
   { name: 'Jakarta', lat: -6.2088, lng: 106.8456, tz: 7 },
-  { name: 'Bandung', lat: -6.9175, lng: 107.6191, tz: 7 },
+  { name: 'Bandung', lat: -6.9175, lng: 107.6191, tz: 7, highland: true },
   { name: 'Purwakarta', lat: -6.5569, lng: 107.4433, tz: 7 },
   { name: 'Serang', lat: -6.1104, lng: 106.164, tz: 7 },
   { name: 'Surabaya', lat: -7.2575, lng: 112.7521, tz: 7 },
   { name: 'Malang', lat: -7.9666, lng: 112.6326, tz: 7 },
-  { name: 'Banda Aceh', lat: -5.5483, lng: 95.3238, tz: 7 },
+  { name: 'Banda Aceh', lat: 5.5483, lng: 95.3238, tz: 7 },
   { name: 'Medan', lat: 3.5952, lng: 98.6722, tz: 7 },
   { name: 'Padang', lat: -0.9471, lng: 100.4172, tz: 7 },
   { name: 'Pekanbaru', lat: 0.5071, lng: 101.4478, tz: 7 },
@@ -52,7 +53,7 @@ export const CITIES = [
   { name: 'Sorong', lat: -0.8762, lng: 131.2558, tz: 9 },
   { name: 'Nabire', lat: -3.3667, lng: 135.4833, tz: 9 },
   { name: 'Jayapura', lat: -2.5337, lng: 140.7181, tz: 9 },
-  { name: 'Wamena', lat: -4.0942, lng: 138.9447, tz: 9 },
+  { name: 'Wamena', lat: -4.0942, lng: 138.9447, tz: 9, highland: true },
   { name: 'Merauke', lat: -8.4932, lng: 140.4018, tz: 9 }
 ]
 

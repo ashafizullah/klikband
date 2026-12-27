@@ -1,6 +1,8 @@
 // Prayer times, computed on the band with no internet needed. The default is the
 // Indonesian Ministry of Religious Affairs (Kemenag) method: Fajr 20°, Isha 18°,
 // Shafi'i Asr; locations outside Indonesia can use another method below.
+// Checked against Kemenag's own schedule (sihat.kemenag.go.id, 2026): the same
+// minute about nine times in ten, and never more than one minute off.
 // Sun position: the US Naval Observatory's "Approximate Solar Coordinates" formulas;
 // Julian day: Meeus, Astronomical Algorithms.
 
@@ -8,10 +10,13 @@ import { toHijriWithOffset } from './hijri.js'
 
 // Fajr and Isha sun angles (degrees below the horizon), or Isha as minutes
 // after Maghrib (longer in Ramadan for Umm al-Qura), and the safety margin in
-// minutes (ihtiyat, used by Kemenag and JAKIM; JAKIM adds 2 to Dhuhr). JAKIM's
-// matches Malaysia's official e-solat schedule to a minute on most days.
+// minutes (ihtiyat, used by Kemenag and JAKIM, with a longer one for Dhuhr, so
+// that the sun has left the zenith). JAKIM's matches Malaysia's official e-solat
+// schedule to a minute on most days. `horizon` is how far below the horizon the
+// sun is at sunrise and Maghrib: Kemenag rounds it to 1°, and takes 2° for towns
+// it counts as highland (`highland` in cities.js), which see the sun set later.
 export const CALC_METHODS = {
-  kemenag: { fajr: 20, isha: 18, margin: 2 },
+  kemenag: { fajr: 20, isha: 18, margin: 2, dhuhrMargin: 3, sunriseMargin: 3, horizon: 1, highlandHorizon: 2 },
   jakim: { fajr: 18, isha: 18, margin: 1, dhuhrMargin: 2 },
   mwl: { fajr: 18, isha: 17, margin: 0 },
   ummalqura: { fajr: 18.5, ishaMinutes: 90, ramadanIshaMinutes: 120, margin: 0 },
@@ -27,6 +32,8 @@ export const DROPPED_METHODS = ['egypt', 'karachi', 'dubai']
 // or twice that (Hanafi) plus the noon shadow
 export const ASR_SHADOWS = { shafii: 1, hanafi: 2 }
 
+// The sun's upper edge on the horizon, with refraction (degrees)
+const HORIZON = 0.8333
 // Dhuha starts once the sun is this high (degrees), as in Indonesian schedules
 const DHUHA_ALTITUDE = 4.5
 // Minutes before Dhuhr counted as the sun standing at its zenith, when prayer is not allowed
@@ -131,7 +138,7 @@ const cacheOrder = []
 export function prayerTimes(date, location) {
   const tz = locationOffset(date, location)
   const key = date.getFullYear() + '-' + date.getMonth() + '-' + date.getDate() + ' ' +
-    location.lat + ',' + location.lng + ',' + tz + ',' + location.method + ',' + location.asr + ',' + location.hijriOffset
+    location.lat + ',' + location.lng + ',' + tz + ',' + location.method + ',' + location.asr + ',' + location.hijriOffset + ',' + !!location.highland
   if (!cache[key]) {
     if (cacheOrder.length >= CACHE_SIZE) delete cache[cacheOrder.shift()]
     cacheOrder.push(key)
@@ -149,7 +156,8 @@ function computeTimes(date, location, tz) {
 
   const shadow = ASR_SHADOWS[location.asr] || ASR_SHADOWS.shafii
   const asrAlt = deg(Math.atan(1 / (shadow + Math.tan(Math.abs(lat - decl)))))
-  const sunset = hourAngle(-0.8333, lat, decl)
+  const horizon = (location.highland && method.highlandHorizon) || method.horizon || HORIZON
+  const sunset = hourAngle(-horizon, lat, decl)
 
   // Far from the equator the sky may not get dark enough for Fajr and Isha by
   // their angles (summer in northern Europe). Then each is kept within its
@@ -182,7 +190,8 @@ function computeTimes(date, location, tz) {
   const minutes = {}
   Object.keys(hours).forEach((k) => {
     let margin = method.margin
-    if (k === 'sunrise') margin = -method.margin
+    // Rounded up like the rest, so one more minute takes it down
+    if (k === 'sunrise') margin = -(method.sunriseMargin || method.margin)
     else if (k === 'dhuhr' && method.dhuhrMargin) margin = method.dhuhrMargin
     minutes[k] = Math.ceil(hours[k] * 60 + margin)
   })

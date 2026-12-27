@@ -7,7 +7,7 @@ import file from '@system.file'
 const FACE_FILE = 'internal://files/watchface.txt'
 
 export function faceText(city) {
-  return [city.lat, city.lng, city.tz, city.custom ? 1 : 0, city.method, city.asr, city.hijriOffset].join(' ') + '\n' + city.name
+  return [city.lat, city.lng, city.tz, city.custom ? 1 : 0, city.method, city.asr, city.hijriOffset, city.highland ? 1 : 0].join(' ') + '\n' + city.name
 }
 
 let written = ''

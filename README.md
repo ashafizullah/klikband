@@ -114,7 +114,7 @@ KlikBand can also be installed from an **Android** phone with [Gadgetbridge](htt
 
 ## Location from the phone
 
-For a place that is not in the city list, anywhere in the world, install the **KlikBand** plugin in [AstroBox](https://astrobox.online) (`KlikBand.abp` on the [Releases](https://github.com/ashafizullah/klikband/releases/latest) page):
+For a place that is not in the city list, anywhere in the world, install the **KlikBand** plugin in [AstroBox](https://astrobox.online) ([`KlikBand.abp`](https://github.com/ashafizullah/klikband/releases/tag/plugin-1.3.0)):
 
 1. Connect the band to AstroBox and open the plugin. It opens KlikBand on the band and shows the place in use.
 2. In the plugin, search for the city, pick it, check the calculation method (chosen for its country) and the Asr time against today's times shown there, and tap **Send to band**.
@@ -123,6 +123,8 @@ For a place that is not in the city list, anywhere in the world, install the **K
 Once is enough: everything stays offline afterwards, and the band can go back to Mi Fitness or Gadgetbridge. Times are shown in the place's local time, while countdowns and buzzes follow the real moment, so they stay right even if the band clock is still in another time zone.
 
 The plugin can also change KlikBand's language, time format, Clock theme, dhikr and dua text, and Hijri date correction (KlikBand 1.28.0 or later on the band).
+
+If the band's clock is off, open the plugin's **Clock** menu and tap **Match the phone**. AstroBox's own Sync Data can leave the Smart Band 9 off by 30 minutes in some time zones, such as UTC+7 and UTC+9.
 
 ## Build
 

@@ -92,6 +92,8 @@ Ada dua cara. Lewat AstroBox lebih mudah; lewat Gadgetbridge juga bisa.
 
 **Di iPhone:** band menyembunyikan aplikasi tambahan selama tersambung ke iPhone, jadi KlikBand bisa tidak ada di daftar aplikasi band, juga di **Lainnya**, padahal menurut AstroBox sudah terpasang. Di AstroBox iPhone, nyalakan **Pengaturan → General → Android Compatibility Mode**, lalu putuskan band dan sambungkan lagi. KlikBand akan muncul di band dan berjalan tanpa HP. Sambungan mode ini bisa putus setelah beberapa saat, dan aplikasinya bisa tersembunyi lagi begitu band tersambung ke iPhone secara biasa; kalau begitu, ulangi langkahnya.
 
+**Matikan lagi mode itu setelah KlikBand muncul.** Kalau dibiarkan menyala, AstroBox di iPhone bisa tertulis "tersambung" tetapi baterai dan info perangkatnya kosong, dan permintaan pairing bisa tertutup sendiri. Kalau itu terjadi: matikan modenya, tutup paksa AstroBox, pilih **Lupakan Perangkat Ini** untuk band di **Pengaturan → Bluetooth** iPhone (jangan hapus band dari Mi Fitness), restart band, lalu sambungkan dari AstroBox dan ketuk **Pair**. Pasang aplikasi dan watch face saat mode itu mati.
+
 Perlu kunci band? **[KlikBand Auth Key](tools/auth-key/README.id.md)** mengambilnya dari akun Xiaomi kamu di Windows atau Mac, tanpa HP atau kabel ([unduh](https://github.com/ashafizullah/klikband/releases/tag/auth-key)).
 
 AstroBox juga menawarkan update KlikBand, dan [plugin KlikBand](#lokasi-dari-hp) di AstroBox bisa mengirim lokasi mana pun di dunia ke band. Bisa juga unduh file `.rpk` dari [Releases](https://github.com/ashafizullah/klikband/releases/latest) lalu buka dengan AstroBox. Sudah dicoba di Smart Band 9 dari Mac.

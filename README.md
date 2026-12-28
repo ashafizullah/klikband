@@ -92,6 +92,8 @@ There are two ways. AstroBox is the easier one; Gadgetbridge works too.
 
 **On an iPhone:** the band hides extra apps while it is connected to an iPhone, so KlikBand may be missing from the band's app list, even under **More**, although AstroBox says it is installed. In AstroBox on the iPhone, turn on **Settings → General → Android Compatibility Mode**, then disconnect the band and connect it again. KlikBand then shows up on the band and runs without the phone. That connection may drop after a while, and the app can be hidden again once the band connects to the iPhone the usual way; repeat the steps if it is.
 
+**Turn that mode off again once KlikBand shows up.** With it left on, AstroBox on the iPhone may say "connected" but show no battery or device info, and the pairing request may close by itself. If that happens: turn the mode off, close AstroBox completely, choose **Forget This Device** for the band in the iPhone's **Settings → Bluetooth** (do not remove it from Mi Fitness), restart the band, then connect from AstroBox and tap **Pair**. Install apps and watch faces with the mode off.
+
 Need the band's key? **[KlikBand Auth Key](tools/auth-key#readme)** reads it from your Xiaomi account on Windows or Mac, no phone or cable needed ([download](https://github.com/ashafizullah/klikband/releases/tag/auth-key)).
 
 AstroBox also offers KlikBand's updates, and its [KlikBand plugin](#location-from-the-phone) sends any place in the world to the band. You can also download the `.rpk` file from [Releases](https://github.com/ashafizullah/klikband/releases/latest) and open it with AstroBox. Tried on a Smart Band 9 from a Mac.

@@ -1,31 +1,51 @@
-// The plugin page: what is on the band, a place search with today's times for
-// the picked place, and KlikBand's settings.
-use astrobox_ng_wit::astrobox::psys_host::{self, timer, ui_v3::{self as ui, ElementType, Event, FlexDirection}};
+// The plugin page: what is on the band, then a menu each for the place, the
+// clock and dates, and how KlikBand looks.
+use astrobox_ng_wit::astrobox::psys_host::{self, timer, ui_v3::{self as ui, ElementType, Event}};
 use serde_json::{Map, Value};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::band;
+use crate::clock;
 use crate::places::{self, MAX_LATITUDE, Place};
 use crate::prayer;
+use crate::style::{self, GOLD, IVORY, MUTED, action, card, choice, column, grid, label, quiet, row, rule, text};
 use crate::text::tr;
 
 const METHODS: [&str; 5] = ["kemenag", "jakim", "mwl", "ummalqura", "isna"];
 const ASR: [&str; 2] = ["shafii", "hanafi"];
 
 // The band's settings changed here (SETTINGS in src/common/phone.js) and their
-// choices; hijriOffset, a number, comes after them
-const CHOICES: [(&str, &[&str], &str); 4] = [
-    ("language", &["id", "en", "zh"], "1fr 1fr 1fr"),
-    ("clockFormat", &["24h", "12h"], "1fr 1fr"),
-    ("clockTheme", &["green", "blue", "gold", "purple", "rose", "mono"], "1fr 1fr 1fr"),
-    ("script", &["latin", "arabic"], "1fr 1fr"),
+// choices
+const LANGUAGES: [&str; 3] = ["id", "en", "zh"];
+const CLOCK_FORMATS: [&str; 2] = ["24h", "12h"];
+const SCRIPTS: [&str; 2] = ["latin", "arabic"];
+// With the colors of CLOCK_THEMES in src/common/screen.js
+const CLOCK_THEMES: [(&str, &str, &str); 6] = [
+    ("green", "#34d399", "#0d3b2c"),
+    ("blue", "#60a5fa", "#0f2a4a"),
+    ("gold", "#fbbf24", "#3d2e08"),
+    ("purple", "#c084fc", "#2e1745"),
+    ("rose", "#fb7185", "#45131c"),
+    ("mono", "#ffffff", "#2c2c2e"),
 ];
 
 // KlikBand answers within a second or two of opening
 const REPLY_TIMEOUT_MS: u64 = 8000;
 // Opening the page asks the band again when the last answer is older than this
 const FRESH_SECONDS: u64 = 60;
+// The phone's time in the clock menu is redrawn each minute, this many times
+const TICKS: u32 = 15;
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum Tab {
+    #[default]
+    Place,
+    Clock,
+    Look,
+}
+
+const TABS: [(Tab, &str); 3] = [(Tab::Place, "tabPlace"), (Tab::Clock, "tabClock"), (Tab::Look, "tabLook")];
 
 // Where a note belongs, so it shows beside the button that caused it
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -34,7 +54,19 @@ enum Spot {
     Band,
     Search,
     Place,
+    Clock,
     Settings,
+}
+
+// What KlikBand last said is on the band
+#[derive(Default)]
+struct OnBand {
+    place: String,
+    tz: f64,
+    method: String,
+    version: String,
+    // The band clock's hours from UTC
+    clock: Option<f64>,
 }
 
 #[derive(Default)]
@@ -47,10 +79,15 @@ struct State {
     picked: Option<(Place, f64)>,
     method: String,
     asr: String,
-    band: String,
-    // KlikBand's version and band clock from its last state reply
-    band_version: String,
-    band_clock: String,
+    tab: Tab,
+    band: Option<OnBand>,
+    // Minutes the phone's clock is ahead of UTC
+    phone_offset: i32,
+    // The band's own 12-hour time, once chosen here; the band does not tell
+    // what it uses, so until then KlikBand's setting stands in
+    twelve: Option<bool>,
+    // The clock menu was opened this many times: older ticks stop
+    opened: u32,
     // The band's settings, and the same with the changes not sent yet; None
     // when KlikBand is too old to tell
     settings: Option<Map<String, Value>>,
@@ -88,8 +125,12 @@ fn set_host(language: &str, platform: &str) {
     s.iphone = platform.contains("ios") || platform.contains("iphone");
 }
 
+fn unix_ms() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
 fn unix_seconds() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
+    unix_ms() / 1000
 }
 
 fn redraw() {
@@ -109,128 +150,69 @@ fn note(spot: Spot, text: String) {
     redraw();
 }
 
-fn text(content: &str, size: u32, color: &str) -> ui::Element {
-    ui::Element::new(ElementType::P, Some(content)).size(size).text_color(color)
-}
-
-fn button(label: &str, id: &str, primary: bool) -> ui::Element {
-    ui::Element::new(ElementType::Button, Some(label))
-        .padding(10)
-        .radius(10)
-        .bg(if primary { "#1fa77a" } else { "#2c2c2e" })
-        .text_color("#ffffff")
-        .on(Event::Click, id)
-}
-
-fn card() -> ui::Element {
-    ui::Element::new(ElementType::Div, None)
-        .flex()
-        .flex_direction(FlexDirection::Column)
-        .gap(8)
-        .padding(14)
-        .radius(14)
-        .bg("#1c1c1e")
-}
-
-// Buttons in columns: a flex row does not wrap in AstroBox, so a fourth
-// button would run out of the card
-fn grid(columns: &str) -> ui::Element {
-    ui::Element::new(ElementType::Grid, None).grid_template_columns(columns).gap(6)
-}
-
 fn with_note(parent: ui::Element, s: &State, spot: Spot) -> ui::Element {
-    if s.note.is_empty() || s.spot != spot { parent } else { parent.child(text(&s.note, 14, "#ff9f0a")) }
+    if s.note.is_empty() || s.spot != spot { parent } else { parent.child(text(&s.note, 14, GOLD)) }
 }
 
-// Today's times at the picked place, to compare with the local schedule
+// Minutes since midnight at an offset from UTC
+fn minutes_now(offset_minutes: i64) -> i64 {
+    (unix_seconds() as i64 / 60 + offset_minutes).rem_euclid(1440)
+}
+
+// Today's times at the picked place, to compare with the local schedule; the
+// next prayer is marked as on the watch face
 fn preview(s: &State, place: &Place, tz: f64) -> ui::Element {
     let l = s.lang.as_str();
     let days = (unix_seconds() as f64 + tz * 3600.0).div_euclid(86400.0) as i64;
     let hijri_offset = s.settings.as_ref().and_then(|v| v.get("hijriOffset")).and_then(Value::as_i64).unwrap_or(0);
     let settings = prayer::Settings { method: &s.method, hanafi: s.asr == "hanafi", hijri_offset, highland: place.highland() };
     let times = prayer::times(days, place.lat, place.lng, tz, &settings);
-    let mut cells = grid("1fr 1fr 1fr");
-    for (key, minutes) in ["fajr", "sunrise", "dhuhr", "asrTime", "maghrib", "isha"].iter().zip(times) {
-        cells = cells.child(
-            ui::Element::new(ElementType::Div, None)
-                .flex()
-                .flex_direction(FlexDirection::Column)
-                .child(text(tr(l, key), 12, "#8e8e93"))
-                .child(text(&prayer::clock(minutes), 17, "#ffffff")),
+    let now = minutes_now((tz * 60.0).round() as i64);
+    // Sunrise is no prayer
+    let next = (0..6).find(|&i| i != 1 && times[i] > now);
+    let (year, month, day) = prayer::civil_date(days);
+    let mut rows = column(6)
+        .child(label(&format!("{} · {:04}-{:02}-{:02}", tr(l, "preview"), year, month, day)));
+    for (i, key) in ["fajr", "sunrise", "dhuhr", "asrTime", "maghrib", "isha"].iter().enumerate() {
+        let (name, color) = if next == Some(i) {
+            (format!("✦ {}", tr(l, key)), GOLD)
+        } else {
+            (tr(l, key).to_string(), if i == 1 { MUTED } else { IVORY })
+        };
+        rows = rows.child(
+            row(8)
+                .child(text(&name, 16, color).flex_grow(1.0))
+                .child(text(&prayer::clock(times[i]), 18, color)),
         );
     }
-    let (year, month, day) = prayer::civil_date(days);
-    ui::Element::new(ElementType::Div, None)
-        .flex()
-        .flex_direction(FlexDirection::Column)
-        .gap(6)
-        .child(text(&format!("{} · {:04}-{:02}-{:02}", tr(l, "preview"), year, month, day), 13, "#8e8e93"))
-        .child(cells)
-        .child(text(tr(l, "previewHint"), 12, "#8e8e93"))
+    rows.child(label(tr(l, "previewHint")))
 }
 
 fn place_card(s: &State, place: &Place, tz: f64) -> ui::Element {
     let l = s.lang.as_str();
     let mut methods = grid("1fr 1fr");
     for code in METHODS {
-        methods = methods.child(button(tr(l, code), &format!("method:{}", code), *code == *s.method));
+        methods = methods.child(choice(tr(l, code), &format!("method:{}", code), *code == *s.method));
     }
     let mut asr = grid("1fr 1fr");
     for code in ASR {
-        asr = asr.child(button(tr(l, code), &format!("asr:{}", code), *code == *s.asr));
+        asr = asr.child(choice(tr(l, code), &format!("asr:{}", code), *code == *s.asr));
     }
     let details = format!("{:.4}, {:.4} · {} · {}", place.lat, place.lng, place.timezone, places::offset_label(tz));
     card()
-        .child(text(&place.label(), 18, "#ffffff"))
-        .child(text(&details, 13, "#8e8e93"))
-        .child(text(tr(l, "method"), 13, "#8e8e93"))
-        .child(methods)
-        .child(text(tr(l, "asr"), 13, "#8e8e93"))
-        .child(asr)
+        .child(column(2).child(text(&place.label(), 21, IVORY)).child(label(&details)))
         .child(preview(s, place, tz))
-        .child(button(tr(l, "send"), "send", true))
+        .child(rule())
+        .child(label(tr(l, "method")))
+        .child(methods)
+        .child(label(tr(l, "asr")))
+        .child(asr)
+        .child(action(tr(l, "send"), "send"))
 }
 
-fn settings_card(s: &State) -> ui::Element {
+fn place_menu(s: &State) -> ui::Element {
     let l = s.lang.as_str();
-    let mut card = card().child(text(tr(l, "settings"), 18, "#ffffff"));
-    let Some(saved) = &s.settings else {
-        return card.child(text(tr(l, "settingsOld"), 14, "#8e8e93"));
-    };
-    for (key, codes, columns) in CHOICES {
-        let current = s.draft.get(key).and_then(Value::as_str).unwrap_or_default();
-        let mut row = grid(columns);
-        for code in codes {
-            row = row.child(button(tr(l, code), &format!("set:{}:{}", key, code), *code == current));
-        }
-        card = card.child(text(tr(l, key), 13, "#8e8e93")).child(row);
-    }
-    let offset = s.draft.get("hijriOffset").and_then(Value::as_i64).unwrap_or(0);
-    let mut row = grid("1fr 1fr 1fr 1fr 1fr");
-    for n in -2..=2 {
-        let label = if n > 0 { format!("+{}", n) } else { n.to_string().replace('-', "−") };
-        row = row.child(button(&label, &format!("set:hijriOffset:{}", n), n == offset));
-    }
-    card = card.child(text(tr(l, "hijriOffset"), 13, "#8e8e93")).child(row);
-    if s.draft != *saved {
-        card = card.child(button(tr(l, "save"), "save", true));
-    }
-    card
-}
-
-fn build() -> ui::Element {
-    let s = state();
-    let l = s.lang.as_str();
-
-    let band_line = if s.band.is_empty() { tr(l, "unknown") } else { s.band.as_str() };
-    let band_card = card()
-        .child(text(tr(l, "onBand"), 13, "#8e8e93"))
-        .child(text(band_line, 16, "#ffffff"))
-        .child(button(tr(l, "check"), "check", false));
-
-    let search_row = ui::Element::new(ElementType::Div, None)
-        .flex()
-        .gap(8)
+    let search_row = row(8)
         .child(
             ui::Element::new(ElementType::Input, None)
                 // Left uncontrolled: a fixed value would undo every key press,
@@ -240,34 +222,139 @@ fn build() -> ui::Element {
                 .on(Event::Input, "query")
                 .on(Event::Change, "query"),
         )
-        .child(button(tr(l, "search"), "search", true));
-
-    let mut root = ui::Element::new(ElementType::Div, None)
-        .flex()
-        .flex_direction(FlexDirection::Column)
-        .gap(12)
-        .padding(16)
-        .max_width(560)
-        .child(text("KlikBand", 22, "#ffffff"))
-        .child(text(tr(l, "subtitle"), 14, "#8e8e93"))
-        .child(with_note(band_card, &s, Spot::Band))
-        .child(search_row);
-    root = with_note(root, &s, Spot::Search);
-
+        .child(action(tr(l, "search"), "search"));
+    let mut search = card().child(text(tr(l, "findPlace"), 17, IVORY)).child(search_row);
     for (i, place) in s.results.iter().enumerate() {
         let label = format!("{} · {}", place.label(), place.timezone);
-        root = root.child(button(&label, &format!("pick:{}", i), false));
+        search = search.child(quiet(&label, &format!("pick:{}", i)));
     }
-
+    let mut menu = column(12).child(with_note(search, s, Spot::Search));
     if let Some((place, tz)) = &s.picked {
-        root = root.child(with_note(place_card(&s, place, *tz), &s, Spot::Place));
+        menu = menu.child(with_note(place_card(s, place, *tz), s, Spot::Place));
     }
+    menu
+}
 
-    // Nothing is known of the band's settings before it has answered
-    if !s.band.is_empty() {
-        root = root.child(with_note(settings_card(&s), &s, Spot::Settings));
+// A setting of the band, as buttons
+fn setting(s: &State, key: &str, codes: &[&str], columns: &str) -> ui::Element {
+    let l = s.lang.as_str();
+    let current = s.draft.get(key).and_then(Value::as_str).unwrap_or_default();
+    let mut buttons = grid(columns);
+    for code in codes {
+        buttons = buttons.child(choice(tr(l, code), &format!("set:{}:{}", key, code), *code == current));
     }
-    root
+    column(8).child(label(tr(l, key))).child(buttons)
+}
+
+// The settings of one menu, or why they are missing
+fn settings_card(s: &State, title: &str, rows: impl FnOnce(ui::Element) -> ui::Element) -> ui::Element {
+    let l = s.lang.as_str();
+    let mut card = card().child(text(tr(l, title), 17, IVORY));
+    let Some(saved) = &s.settings else {
+        // Nothing is known of the band's settings before it has answered
+        let why = if s.band.is_some() { "settingsOld" } else { "settingsUnknown" };
+        return with_note(card.child(label(tr(l, why))), s, Spot::Settings);
+    };
+    card = rows(card);
+    if s.draft != *saved {
+        card = card.child(action(tr(l, "save"), "save"));
+    }
+    with_note(card, s, Spot::Settings)
+}
+
+fn twelve(s: &State) -> bool {
+    s.twelve.unwrap_or_else(|| s.settings.as_ref().is_some_and(|v| v.get("clockFormat").and_then(Value::as_str) == Some("12h")))
+}
+
+fn clock_menu(s: &State) -> ui::Element {
+    let l = s.lang.as_str();
+    let phone_hours = s.phone_offset as f64 / 60.0;
+    let mut zones = format!("{} {}", tr(l, "phone"), places::offset_label(phone_hours));
+    if let Some(band) = s.band.as_ref().and_then(|b| b.clock) {
+        zones.push_str(&format!(" · {} {}", tr(l, "band"), places::offset_label(band)));
+    }
+    let set = card()
+        .child(text(tr(l, "setClock"), 17, IVORY))
+        .child(
+            column(2)
+                .child(label(tr(l, "phoneClock")))
+                .child(text(&prayer::clock(minutes_now(s.phone_offset as i64)), 52, IVORY))
+                .child(label(&zones)),
+        )
+        .child(label(tr(l, "bandFormat")))
+        .child(
+            grid("1fr 1fr")
+                .child(choice(tr(l, "24h"), "band:24h", !twelve(s)))
+                .child(choice(tr(l, "12h"), "band:12h", twelve(s))),
+        )
+        .child(action(tr(l, "setClockNow"), "clock"))
+        .child(label(tr(l, "setClockHint")));
+    let dates = settings_card(s, "clockSettings", |card| {
+        let offset = s.draft.get("hijriOffset").and_then(Value::as_i64).unwrap_or(0);
+        let mut days = grid("1fr 1fr 1fr 1fr 1fr");
+        for n in -2..=2 {
+            let label = if n > 0 { format!("+{}", n) } else { n.to_string().replace('-', "−") };
+            days = days.child(choice(&label, &format!("set:hijriOffset:{}", n), n == offset));
+        }
+        card.child(setting(s, "clockFormat", &CLOCK_FORMATS, "1fr 1fr"))
+            .child(column(8).child(label(tr(l, "hijriOffset"))).child(days))
+    });
+    column(12).child(with_note(set, s, Spot::Clock)).child(dates)
+}
+
+fn look_menu(s: &State) -> ui::Element {
+    let l = s.lang.as_str();
+    settings_card(s, "lookSettings", |card| {
+        let current = s.draft.get("clockTheme").and_then(Value::as_str).unwrap_or_default();
+        let mut themes = grid("1fr 1fr 1fr");
+        for (code, accent, bg) in CLOCK_THEMES {
+            themes = themes.child(style::swatch(tr(l, code), &format!("set:clockTheme:{}", code), code == current, accent, bg));
+        }
+        card.child(column(8).child(label(tr(l, "clockTheme"))).child(themes))
+            .child(setting(s, "language", &LANGUAGES, "1fr 1fr 1fr"))
+            .child(setting(s, "script", &SCRIPTS, "1fr 1fr"))
+    })
+}
+
+fn band_card(s: &State) -> ui::Element {
+    let l = s.lang.as_str();
+    let mut about = column(3).flex_grow(1.0).child(label(tr(l, "onBand")));
+    match &s.band {
+        None => about = about.child(text(tr(l, "unknown"), 15, IVORY)),
+        Some(band) => {
+            about = about
+                .child(text(&band.place, 24, IVORY))
+                .child(label(&format!("{} · {}", tr(l, &band.method), places::offset_label(band.tz))));
+            if !band.version.is_empty() {
+                about = about.child(label(&format!("KlikBand {}", band.version)));
+            }
+        }
+    }
+    with_note(card().child(row(12).child(about).child(quiet(tr(l, "check"), "check").flex_shrink(0.0))), s, Spot::Band)
+}
+
+fn build() -> ui::Element {
+    let s = state();
+    let l = s.lang.as_str();
+    let mut tabs = grid("1fr 1fr 1fr").padding(4).radius(16).bg(style::CARD);
+    for (i, (tab, key)) in TABS.iter().enumerate() {
+        tabs = tabs.child(style::tab(tr(l, key), &format!("tab:{}", i), *tab == s.tab));
+    }
+    let menu = match s.tab {
+        Tab::Place => place_menu(&s),
+        Tab::Clock => clock_menu(&s),
+        Tab::Look => look_menu(&s),
+    };
+    column(14)
+        .padding(16)
+        .radius(22)
+        .max_width(560)
+        .bg(style::PAGE)
+        .child(text("KlikBand", 26, IVORY))
+        .child(rule())
+        .child(band_card(&s))
+        .child(tabs)
+        .child(menu)
 }
 
 pub async fn render(element_id: &str) {
@@ -299,11 +386,17 @@ pub async fn on_ui_event(id: &str, event: Event, payload: &str) {
         ("check", Event::Click) => check().await,
         ("send", Event::Click) => send().await,
         ("save", Event::Click) => save().await,
+        ("clock", Event::Click) => set_clock().await,
         (id, Event::Click) => {
-            if let Some(i) = id.strip_prefix("pick:").and_then(|i| i.parse().ok()) {
+            if let Some((tab, _)) = id.strip_prefix("tab:").and_then(|i| i.parse().ok()).and_then(|i: usize| TABS.get(i)) {
+                open(*tab).await;
+            } else if let Some(i) = id.strip_prefix("pick:").and_then(|i| i.parse().ok()) {
                 pick(i);
             } else if let Some(code) = id.strip_prefix("method:") {
                 state().method = code.to_string();
+                redraw();
+            } else if let Some(code) = id.strip_prefix("band:") {
+                state().twelve = Some(code == "12h");
                 redraw();
             } else if let Some(code) = id.strip_prefix("asr:") {
                 state().asr = code.to_string();
@@ -318,6 +411,32 @@ pub async fn on_ui_event(id: &str, event: Event, payload: &str) {
     }
 }
 
+async fn open(tab: Tab) {
+    let offset = clock::phone_offset().await;
+    let opened = {
+        let mut s = state();
+        s.tab = tab;
+        s.phone_offset = offset;
+        s.opened += 1;
+        // A note belongs to what was just done, unless an answer is still due
+        if s.waiting.is_none() {
+            s.note.clear();
+        }
+        s.opened
+    };
+    redraw();
+    if tab == Tab::Clock {
+        wait_a_minute(opened, TICKS).await;
+    }
+}
+
+// Redraws the clock menu when the phone's minute changes
+async fn wait_a_minute(opened: u32, left: u32) {
+    if left > 0 {
+        timer::set_timeout(60_000 - unix_ms() % 60_000 + 50, &format!("tick:{}:{}", opened, left - 1)).await;
+    }
+}
+
 // Timers bring { "payload": <what they were set with> }
 pub async fn on_timer(event_payload: &str) {
     let event: Value = serde_json::from_str(event_payload).unwrap_or_default();
@@ -326,6 +445,16 @@ pub async fn on_timer(event_payload: &str) {
         let waiting = state().waiting.is_some();
         if !waiting {
             check().await;
+        }
+    } else if let Some((opened, left)) = payload.strip_prefix("tick:").and_then(|rest| rest.split_once(':')) {
+        let (opened, left) = (opened.parse().unwrap_or(0), left.parse().unwrap_or(0));
+        let showing = {
+            let s = state();
+            s.tab == Tab::Clock && s.opened == opened
+        };
+        if showing {
+            redraw();
+            wait_a_minute(opened, left).await;
         }
     } else if let Some(message) = payload.strip_prefix("reply:").and_then(|n| n.parse::<u64>().ok()) {
         let (late, spot, text) = {
@@ -409,17 +538,6 @@ fn problem_key(problem: band::Problem) -> &'static str {
     }
 }
 
-fn band_line(lang: &str, name: &str, tz: f64, method: &str, version: &str, clock: &str) -> String {
-    let mut line = format!("{} · {} · {}", name, places::offset_label(tz), tr(lang, method));
-    if !version.is_empty() {
-        line.push_str(&format!(" · KlikBand {}", version));
-    }
-    if !clock.is_empty() {
-        line.push_str(&format!(" · {} {}", tr(lang, "clock"), clock));
-    }
-    line
-}
-
 // Counts a message as waiting before it goes out, since the answer may come
 // before the send returns
 fn start_waiting(spot: Spot) -> (u64, String) {
@@ -462,6 +580,33 @@ async fn send() {
     finish_sending(Spot::Place, message, &lang, result).await;
 }
 
+// Needs no KlikBand on the band: AstroBox sends this to the band's system
+async fn set_clock() {
+    let offset = clock::phone_offset().await;
+    let (lang, picked, twelve) = {
+        let mut s = state();
+        s.phone_offset = offset;
+        (s.lang.clone(), s.picked.clone(), twelve(&s))
+    };
+    // The picked place's own zone keeps its daylight saving
+    let zone = match picked {
+        Some((place, tz)) if (tz * 60.0).round() as i32 == offset => Some(place.timezone),
+        _ => clock::zone_name(offset),
+    };
+    let Some(zone) = zone else {
+        note(Spot::Clock, tr(&lang, "clockZone").into());
+        return;
+    };
+    if clock::set(unix_ms, offset, &zone, twelve).await == 0 {
+        note(Spot::Clock, tr(&lang, "noBand").into());
+        return;
+    }
+    if let Some(band) = &mut state().band {
+        band.clock = Some(offset as f64 / 60.0);
+    }
+    note(Spot::Clock, format!("{} {}", tr(&lang, "clockSent"), prayer::clock(minutes_now(offset as i64))));
+}
+
 // Sends only what differs from the band's settings
 async fn save() {
     let changes: Map<String, Value> = {
@@ -497,12 +642,10 @@ pub fn on_band_reply(payload: &str) {
             let tz = reply.pointer("/place/tz").and_then(Value::as_f64).unwrap_or(0.0);
             let method = reply.get("method").and_then(Value::as_str).unwrap_or("");
             let version = reply.get("version").and_then(Value::as_str).unwrap_or("").to_string();
-            let clock = reply.get("clockOffset").and_then(Value::as_f64).map(places::offset_label).unwrap_or_default();
+            let clock = reply.get("clockOffset").and_then(Value::as_f64);
             {
                 let mut s = state();
-                s.band = band_line(&lang, place, tz, method, &version, &clock);
-                s.band_version = version;
-                s.band_clock = clock;
+                s.band = Some(OnBand { place: place.into(), tz, method: method.into(), version, clock });
                 // A place being picked keeps the school chosen for it
                 if let (None, Some(asr)) = (&s.picked, reply.get("asr").and_then(Value::as_str)) {
                     s.asr = asr.to_string();
@@ -519,7 +662,11 @@ pub fn on_band_reply(payload: &str) {
                 {
                     let mut s = state();
                     if let Some((_, tz)) = s.picked {
-                        s.band = band_line(&lang, name, tz, &s.method, &s.band_version, &s.band_clock);
+                        let method = s.method.clone();
+                        let band = s.band.get_or_insert_default();
+                        band.place = name.into();
+                        band.tz = tz;
+                        band.method = method;
                     }
                 }
                 note(Spot::Place, format!("{}: {}", tr(&lang, "saved"), name));
@@ -559,5 +706,6 @@ pub async fn load() {
     let language = psys_host::os::astrobox_language().await;
     let platform = psys_host::os::platform().await;
     set_host(&language, &platform);
+    state().phone_offset = clock::phone_offset().await;
     tracing::info!("loaded, language {}, platform {}", language, platform);
 }

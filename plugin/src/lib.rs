@@ -1,5 +1,5 @@
 // KlikBand for AstroBox: sends a place picked on the phone, and settings, to
-// KlikBand on the band over interconnect. Built for AstroBox plugin API level 3.
+// KlikBand on the band over interconnect, and sets the band's clock. Built for AstroBox plugin API level 3.
 //
 // AstroBox 2.2.0 never ran tasks handed to spawn() from a UI event, so event
 // work runs to completion with block_on before the callback returns.
@@ -11,9 +11,11 @@ use astrobox_ng_wit::exports::astrobox::psys_plugin::{
 };
 
 mod band;
+mod clock;
 mod logger;
 mod places;
 mod prayer;
+mod style;
 mod text;
 mod view;
 
